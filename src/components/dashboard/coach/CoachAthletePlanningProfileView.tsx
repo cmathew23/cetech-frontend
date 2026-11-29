@@ -9,6 +9,8 @@ import { useCoachPageReady } from "@/components/dashboard/coach/CoachPageReadyCo
 import { formatDisplayUnit } from "@/components/dashboard/athlete/athleteSportsMetricsPresentation";
 import { SkillGoalAttributionText } from "@/components/dashboard/SkillGoalAttribution";
 import { SandCExerciseDemonstrationVideos } from "@/components/dashboard/shared/SandCExerciseDemonstrationVideos";
+import { SkillExerciseVideoLink } from "@/components/dashboard/shared/SkillExerciseVideoLink";
+import { applySkillVideoFields } from "@/lib/skillExerciseVideo";
 import { DASHBOARD_DETAIL_LABEL_CLASS } from "@/components/dashboard/shared/dashboardTypography";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { GoalDisplayBlock } from "@/components/goals/GoalDisplayBlock";
@@ -4347,22 +4349,30 @@ export function skillsRevisionItemFromOption(
   option: CoachAthleteDomainDraftRevisionOption | null | undefined,
 ): TrainingPlanRevisionPatchItem | null {
   if (option?.item?.skillCode?.trim() || option?.item?.catalogItemId?.trim()) {
-    return { ...option.item };
+    return applySkillVideoFields({ ...option.item }, option.item, option);
   }
   const identity = skillsRevisionCanonicalIdentity(option);
   if (identity === null) return null;
   if (identity.kind === "skill") {
     const catalogItemId = option?.catalogItemId?.trim() ?? "";
-    return {
-      skillCode: identity.value,
-      ...(catalogItemId === "" ? {} : { catalogItemId }),
-      label: option?.label ?? null,
-    };
+    return applySkillVideoFields(
+      {
+        skillCode: identity.value,
+        ...(catalogItemId === "" ? {} : { catalogItemId }),
+        label: option?.label ?? null,
+      },
+      option,
+      option?.item,
+    );
   }
-  return {
-    catalogItemId: identity.value,
-    label: option?.label ?? null,
-  };
+  return applySkillVideoFields(
+    {
+      catalogItemId: identity.value,
+      label: option?.label ?? null,
+    },
+    option,
+    option?.item,
+  );
 }
 
 /** Builds one supported Skills item patch without constructing drill metadata. */
@@ -5989,9 +5999,14 @@ export function FynRevisionOptionChips({
       <div className="flex flex-wrap gap-2">
         {options.map((option) => {
           const chosen = selectedId !== null && option.id === selectedId;
-          return (
+          const skillVideoUrl = option.item?.mediaVideoUrl;
+          const isSkillsOption =
+            option.domain === "SKILLS" ||
+            Boolean(option.skillCode?.trim()) ||
+            Boolean(option.item?.skillCode?.trim()) ||
+            typeof skillVideoUrl === "string";
+          const chip = (
             <button
-              key={option.id}
               type="button"
               title={option.reason ?? undefined}
               aria-pressed={chosen}
@@ -6007,6 +6022,16 @@ export function FynRevisionOptionChips({
             >
               {option.label}
             </button>
+          );
+          if (!isSkillsOption) return <span key={option.id} className="contents">{chip}</span>;
+          return (
+            <span key={option.id} className="inline-flex min-w-0 items-center gap-2">
+              {chip}
+              <SkillExerciseVideoLink
+                mediaVideoUrl={skillVideoUrl}
+                sportSpecificMetadata={option.item?.sportSpecificMetadata}
+              />
+            </span>
           );
         })}
       </div>
@@ -22180,6 +22205,7 @@ export function CoachAthletePlanningProfileView({
       rawItem?: Record<string, unknown> | null;
       shouldLogNutritionItem?: boolean;
       showSandCVideos?: boolean;
+      showSkillVideos?: boolean;
     } = {},
   ) {
     const title = (item as { title?: DisplayableValue }).title;
@@ -22260,6 +22286,14 @@ export function CoachAthletePlanningProfileView({
         {options.showSandCVideos === true ? (
           <SandCExerciseDemonstrationVideos videos={item.videos ?? options.rawItem?.videos} />
         ) : null}
+        {options.showSkillVideos === true ? (
+          <SkillExerciseVideoLink
+            mediaVideoUrl={item.mediaVideoUrl ?? options.rawItem?.mediaVideoUrl}
+            sportSpecificMetadata={
+              item.sportSpecificMetadata ?? options.rawItem?.sportSpecificMetadata
+            }
+          />
+        ) : null}
       </li>
     );
   }
@@ -22271,6 +22305,7 @@ export function CoachAthletePlanningProfileView({
       showNutritionCalories?: boolean;
       showSkillsRepsVerbatim?: boolean;
       showSandCVideos?: boolean;
+      showSkillVideos?: boolean;
       dayOffset?: number;
     } = {},
   ) {
@@ -22319,6 +22354,7 @@ export function CoachAthletePlanningProfileView({
                         showNutritionCalories: options.showNutritionCalories,
                         showSkillsRepsVerbatim: options.showSkillsRepsVerbatim,
                         showSandCVideos: options.showSandCVideos,
+                        showSkillVideos: options.showSkillVideos,
                         rawItem: readRawPersistedSectionItemAt(section.raw, itemOffset),
                         shouldLogNutritionItem:
                           options.showNutritionCalories === true &&
@@ -22446,6 +22482,7 @@ export function CoachAthletePlanningProfileView({
                           showNutritionCalories,
                           showSkillsRepsVerbatim: domain === "SKILLS",
                           showSandCVideos: domain === "S_AND_C",
+                          showSkillVideos: domain === "SKILLS",
                           dayOffset,
                         }),
                       )}
@@ -22684,6 +22721,14 @@ export function CoachAthletePlanningProfileView({
                                     <SkillGoalAttributionText primaryGoalName={item.primaryGoalName} />
                                     {domain === "S_AND_C" ? (
                                       <SandCExerciseDemonstrationVideos videos={item.videos} />
+                                    ) : null}
+                                    {domain === "SKILLS" ? (
+                                      <SkillExerciseVideoLink
+                                        mediaVideoUrl={item.mediaVideoUrl ?? rawItem?.mediaVideoUrl}
+                                        sportSpecificMetadata={
+                                          item.sportSpecificMetadata ?? rawItem?.sportSpecificMetadata
+                                        }
+                                      />
                                     ) : null}
                                   </li>
                                 );
@@ -23910,6 +23955,12 @@ export function CoachAthletePlanningProfileView({
                                       {detail.generationDomain === "S_AND_C" ? (
                                         <SandCExerciseDemonstrationVideos videos={item.videos} />
                                       ) : null}
+                                      {detail.generationDomain === "SKILLS" ? (
+                                        <SkillExerciseVideoLink
+                                          mediaVideoUrl={item.mediaVideoUrl}
+                                          sportSpecificMetadata={item.sportSpecificMetadata}
+                                        />
+                                      ) : null}
                                     </div>
                                   );
                                 })}
@@ -25033,6 +25084,10 @@ export function CoachAthletePlanningProfileView({
                 ) : null}
               </dl>
               <SkillGoalAttributionText primaryGoalName={item.primaryGoalName} />
+              <SkillExerciseVideoLink
+                mediaVideoUrl={item.mediaVideoUrl}
+                sportSpecificMetadata={item.sportSpecificMetadata}
+              />
             </div>
           ))}
         </div>
@@ -30132,6 +30187,12 @@ export function CoachAthletePlanningProfileView({
                                                       videos={item.videos}
                                                     />
                                                   ) : null}
+                                                  {persistedPlanDisplayDomain === "SKILLS" ? (
+                                                    <SkillExerciseVideoLink
+                                                      mediaVideoUrl={item.mediaVideoUrl}
+                                                      sportSpecificMetadata={item.sportSpecificMetadata}
+                                                    />
+                                                  ) : null}
                                                 </div>
                                               ))}
                                             </div>
@@ -30432,6 +30493,12 @@ export function CoachAthletePlanningProfileView({
                                           />
                                           {latestDraftDisplayDomain === "S_AND_C" ? (
                                             <SandCExerciseDemonstrationVideos videos={item.videos} />
+                                          ) : null}
+                                          {latestDraftDisplayDomain === "SKILLS" ? (
+                                            <SkillExerciseVideoLink
+                                              mediaVideoUrl={item.mediaVideoUrl}
+                                              sportSpecificMetadata={item.sportSpecificMetadata}
+                                            />
                                           ) : null}
                                         </div>
                                       ))}

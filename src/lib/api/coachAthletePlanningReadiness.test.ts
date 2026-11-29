@@ -1545,6 +1545,56 @@ describe("parseReadinessPayload", () => {
     });
   });
 
+  it("keeps released-history skill video fields on sessionStructure items", async () => {
+    apiRequestMock.mockResolvedValue({
+      data: {
+        planId: "plan-1",
+        domainPlanId: "domain-plan-1",
+        versionId: "version-2",
+        domain: "SKILLS",
+        planContent: {
+          plan: { id: "plan-1", athleteId: "athlete-1", entityId: "entity-1" },
+          version: { id: "version-2", trainingPlanId: "plan-1" },
+          generationDomain: "SKILLS",
+          days: [
+            {
+              id: "day-1",
+              sessions: [
+                {
+                  id: "session-1",
+                  sessionStructure: {
+                    skill: {
+                      items: [
+                        {
+                          label: "Mapped drill",
+                          reps: "10",
+                          mediaVideoUrl: "https://example.com/football/drill-video/",
+                          sportSpecificMetadata: { videoCorrelation: "CL", focus: "release" },
+                        },
+                      ],
+                    },
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      },
+    });
+
+    const result = await fetchCoachTrainingPlanDomainHistoryDetail(
+      "entity-1",
+      "athlete-1",
+      "SKILLS",
+      "domain-plan-1",
+    );
+    expect(result.planContent.days[0]?.sessions[0]?.sessionStructureSections[0]?.items[0]).toMatchObject({
+      reps: "10",
+      mediaVideoUrl: "https://example.com/football/drill-video/",
+      sportSpecificMetadata: { videoCorrelation: "CL", focus: "release" },
+    });
+  });
+
   it("parses the wrapped weekly journal payload", async () => {
     apiRequestMock.mockResolvedValue({
       message: "ok",
@@ -1988,6 +2038,58 @@ describe("training plan generation timeouts and helpers", () => {
       "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
       "https://youtu.be/abcdefghijk",
     ]);
+    expect(result.days[0]?.sessions[0]?.items[0]?.mediaVideoUrl).toBeUndefined();
+  });
+
+  it("keeps Skills video URL and correlation through draft parsing and clears a stale code when the URL is empty", async () => {
+    apiRequestMock.mockResolvedValue({
+      data: {
+        trainingPlanId: "plan-skills-1",
+        trainingPlanVersionId: "version-skills-1",
+        days: [
+          {
+            dayIndex: 1,
+            sessions: [
+              {
+                sessionIndex: 1,
+                items: [
+                  {
+                    skillCode: "FOOTBALL_SETUP_002",
+                    label: "Mapped drill",
+                    reps: "12",
+                    notes: "Edited instructions remain",
+                    mediaVideoUrl: "https://www.youtube.com/watch?v=8Adhz5nrJH0",
+                    sportSpecificMetadata: { videoCorrelation: "CH", focus: "setup" },
+                  },
+                  {
+                    skillCode: "FOOTBALL_FWY_005",
+                    label: "No-video drill",
+                    mediaVideoUrl: "",
+                    sportSpecificMetadata: { videoCorrelation: "CM", focus: "fairway" },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    });
+
+    const result = await fetchLatestCoachAthleteDomainDraft(
+      "entity-1",
+      "athlete-1",
+      "SKILLS",
+    );
+    const [mapped, cleared] = result.days[0]?.sessions[0]?.items ?? [];
+    expect(mapped).toMatchObject({
+      reps: "12",
+      notes: "Edited instructions remain",
+      mediaVideoUrl: "https://www.youtube.com/watch?v=8Adhz5nrJH0",
+      sportSpecificMetadata: { videoCorrelation: "CH", focus: "setup" },
+    });
+    expect(cleared?.mediaVideoUrl).toBe("");
+    expect(cleared?.sportSpecificMetadata).toEqual({ focus: "fairway" });
+    expect(cleared?.sportSpecificMetadata).not.toHaveProperty("videoCorrelation");
   });
 
   it("keeps numeric Skills reps in their prior normalized string form", async () => {

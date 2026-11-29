@@ -13,6 +13,7 @@ import {
   SkillGoalAttributionText,
 } from "@/components/dashboard/SkillGoalAttribution";
 import { SandCExerciseDemonstrationVideos } from "@/components/dashboard/shared/SandCExerciseDemonstrationVideos";
+import { SkillExerciseVideoLink } from "@/components/dashboard/shared/SkillExerciseVideoLink";
 import { DashboardCardShell } from "@/components/dashboard/shared/DashboardCardShell";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Alert } from "@/components/ui/Alert";
@@ -997,6 +998,8 @@ export function collectDetailRows(record: Record<string, unknown>): Array<{ labe
       key === "exerciseCatalogItemId" ||
       key === "nutritionCatalogItemId" ||
       key === "videos" ||
+      key === "mediaVideoUrl" ||
+      key === "videoCorrelation" ||
       JOURNAL_DEFAULT_HIDDEN_DETAIL_KEYS.has(key)
     ) {
       return;
@@ -1158,6 +1161,8 @@ export function collectStructureItemDetailRows(
       key === "exerciseCatalogItemId" ||
       key === "nutritionCatalogItemId" ||
       key === "videos" ||
+      key === "mediaVideoUrl" ||
+      key === "videoCorrelation" ||
       STRUCTURE_ITEM_HIDDEN_DETAIL_KEYS.has(key)
     ) {
       return;
@@ -1423,6 +1428,12 @@ function renderJournalStructureSections(
                       ) : null}
                       {sandCDomain ? (
                         <SandCExerciseDemonstrationVideos videos={mergedSkillItem.videos} />
+                      ) : null}
+                      {skillDomain ? (
+                        <SkillExerciseVideoLink
+                          mediaVideoUrl={mergedSkillItem.mediaVideoUrl}
+                          sportSpecificMetadata={mergedSkillItem.sportSpecificMetadata}
+                        />
                       ) : null}
                       {drillLogContext && skillsSportMetrics ? (
                         <div className="mt-2">

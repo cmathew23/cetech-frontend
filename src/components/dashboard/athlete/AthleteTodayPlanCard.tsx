@@ -6,6 +6,8 @@ import { DashboardCardShell } from "@/components/dashboard/shared/DashboardCardS
 import { ATHLETE_DASHBOARD_CARD_TITLE_CLASS } from "@/components/dashboard/athlete/athleteDashboardTypography";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
+import { SkillExerciseVideoLink } from "@/components/dashboard/shared/SkillExerciseVideoLink";
+import { listSkillExerciseVideoSources } from "@/lib/skillExerciseVideo";
 import {
   fetchAthleteTodayPlan,
   fetchAthleteWeeklyPlanJournal,
@@ -213,6 +215,8 @@ export function AthleteTodayPlanCard({
                 .map((item) => summarizeTodayItem(item))
                 .filter((value): value is string => typeof value === "string" && value !== "")
                 .slice(0, 2);
+              const skillVideos =
+                domain.key === "SKILLS" ? listSkillExerciseVideoSources(items) : [];
 
               return (
                 <DashboardMetricTile
@@ -229,14 +233,25 @@ export function AthleteTodayPlanCard({
                       : `released item${items.length === 1 ? "" : "s"} today`
                   }
                   supporting={
-                    preview.length > 0 ? (
-                      <ul className="space-y-1">
-                        {preview.map((line) => (
-                          <li key={`${domain.key}-${line}`} className="truncate">
-                            {line}
-                          </li>
+                    preview.length > 0 || skillVideos.length > 0 ? (
+                      <div className="space-y-2">
+                        {preview.length > 0 ? (
+                          <ul className="space-y-1">
+                            {preview.map((line) => (
+                              <li key={`${domain.key}-${line}`} className="truncate">
+                                {line}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : null}
+                        {skillVideos.map((video) => (
+                          <SkillExerciseVideoLink
+                            key={video.key}
+                            mediaVideoUrl={video.mediaVideoUrl}
+                            sportSpecificMetadata={video.sportSpecificMetadata}
+                          />
                         ))}
-                      </ul>
+                      </div>
                     ) : null
                   }
                 />

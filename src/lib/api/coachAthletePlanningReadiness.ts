@@ -6,6 +6,7 @@ import {
   type NormalizedApiError,
 } from "@/lib/apiClient";
 import type { GenerationDomain } from "@/lib/coachAuthority";
+import { applySkillVideoFields, normalizeSkillExerciseVideoRecord } from "@/lib/skillExerciseVideo";
 import type { TrainingPlanPendingRevisionRequest } from "@/types/trainingPlanWorkspace";
 
 type AnyRecord = Record<string, unknown>;
@@ -439,6 +440,10 @@ export type CoachAthleteGeneratedDraftItem = {
   notes: string | null;
   /** Response-only YouTube URLs on S&C exercises; omit when empty. */
   videos?: string[];
+  /** Exact Skills video URL from the backend, or "" when the exercise has no video. */
+  mediaVideoUrl?: string;
+  /** Backend sport metadata. videoCorrelation is CH, CM, or CL only when a video URL exists. */
+  sportSpecificMetadata?: Record<string, unknown>;
 };
 
 export type CoachAthleteGeneratedDraftSession = {
@@ -831,6 +836,10 @@ export type TrainingPlanRevisionPatchItem = {
   fiber?: number | null;
   timing?: string | null;
   notes?: string | null;
+  /** Exact Skills video URL returned for a replacement or saved drill. "" clears a previous video. */
+  mediaVideoUrl?: string;
+  /** Other sport metadata plus videoCorrelation when the replacement has a video. */
+  sportSpecificMetadata?: Record<string, unknown>;
 };
 
 /**
@@ -1048,6 +1057,7 @@ export function parseGeneratedDraftItem(value: unknown): CoachAthleteGeneratedDr
   if (videos.length > 0) {
     item.videos = videos;
   }
+  const withSkillVideo = applySkillVideoFields(item, record);
   return (
     item.order !== null ||
     item.itemType ||
@@ -1073,7 +1083,7 @@ export function parseGeneratedDraftItem(value: unknown): CoachAthleteGeneratedDr
     item.intensity ||
     item.notes
   )
-    ? item
+    ? withSkillVideo
     : null;
 }
 
@@ -1350,21 +1360,24 @@ function parseNutritionRevisionOptionItem(
   const record = asRecord(value);
   if (!record) return null;
   const records = [record];
-  return {
-    skillCode: readStringKey(records, ["skillCode"]) ?? undefined,
-    catalogItemId: readStringKey(records, ["catalogItemId"]) ?? undefined,
-    nutritionCatalogItemId: readStringKey(records, ["nutritionCatalogItemId"]),
-    itemType: readStringKey(records, ["itemType"]),
-    label: readStringKey(records, ["label"]),
-    serving: readStringKey(records, ["serving"]),
-    calories: readNumberKey(records, ["calories"]),
-    protein: readNumberKey(records, ["protein"]),
-    carbs: readNumberKey(records, ["carbs"]),
-    fat: readNumberKey(records, ["fat"]),
-    fiber: readNumberKey(records, ["fiber"]),
-    timing: readStringKey(records, ["timing"]),
-    notes: readStringKey(records, ["notes"]),
-  };
+  return applySkillVideoFields(
+    {
+      skillCode: readStringKey(records, ["skillCode"]) ?? undefined,
+      catalogItemId: readStringKey(records, ["catalogItemId"]) ?? undefined,
+      nutritionCatalogItemId: readStringKey(records, ["nutritionCatalogItemId"]),
+      itemType: readStringKey(records, ["itemType"]),
+      label: readStringKey(records, ["label"]),
+      serving: readStringKey(records, ["serving"]),
+      calories: readNumberKey(records, ["calories"]),
+      protein: readNumberKey(records, ["protein"]),
+      carbs: readNumberKey(records, ["carbs"]),
+      fat: readNumberKey(records, ["fat"]),
+      fiber: readNumberKey(records, ["fiber"]),
+      timing: readStringKey(records, ["timing"]),
+      notes: readStringKey(records, ["notes"]),
+    },
+    record,
+  );
 }
 
 /**
@@ -1952,7 +1965,9 @@ function parseWeeklyJournalDay(value: unknown): AthleteWeeklyPlanJournalDay | nu
   return {
     date,
     dayNumber,
-    skills: Array.isArray(record.skills) ? record.skills : [],
+    skills: Array.isArray(record.skills)
+      ? record.skills.map(normalizeSkillExerciseVideoRecord)
+      : [],
     nutrition: Array.isArray(record.nutrition) ? record.nutrition : [],
     sandc: Array.isArray(record.sandc) ? record.sandc : [],
   };
@@ -2000,7 +2015,9 @@ function parseAthleteTodayPlanPayload(data: unknown): AthleteTodayPlan {
       NUTRITION: parseWeeklyJournalDomainEntry(domainsRecord.NUTRITION),
       S_AND_C: parseWeeklyJournalDomainEntry(domainsRecord.S_AND_C),
     },
-    skills: Array.isArray(dayRecord.skills) ? dayRecord.skills : [],
+    skills: Array.isArray(dayRecord.skills)
+      ? dayRecord.skills.map(normalizeSkillExerciseVideoRecord)
+      : [],
     nutrition: Array.isArray(dayRecord.nutrition) ? dayRecord.nutrition : [],
     sandc: Array.isArray(dayRecord.sandc) ? dayRecord.sandc : [],
     raw: data,

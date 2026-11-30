@@ -57,16 +57,22 @@ export type WearableMetricValue =
       kind: "number";
       label: string;
       value: number;
+      unit?: string | null;
+      trend?: number | null;
     }
   | {
       kind: "string";
       label: string;
       value: string;
+      unit?: string | null;
+      trend?: number | null;
     }
   | {
       kind: "boolean";
       label: string;
       value: boolean;
+      unit?: string | null;
+      trend?: number | null;
     };
 
 export type WearableMetricGroup = {
@@ -149,6 +155,7 @@ const GROUP_SPECS = [
     title: "Metadata / Provider Data",
     aliases: [
       "metadataProviderData",
+      "metadataArtifacts",
       "metadata",
       "providerData",
       "provider",
@@ -188,6 +195,75 @@ function unwrapWearableSummaryPayload(payload: unknown): Record<string, unknown>
   }
 
   return asRecord(current) ?? {};
+}
+
+function isMetricEnvelope(value: unknown): value is Record<string, unknown> {
+  const record = asRecord(value);
+  if (!record) return false;
+  return (
+    "noData" in record ||
+    "latest" in record ||
+    "average" in record ||
+    "sum" in record ||
+    "trend" in record ||
+    "unit" in record
+  );
+}
+
+function readPrimaryMetricValue(envelope: Record<string, unknown>): unknown {
+  if (envelope.noData === true) return null;
+  for (const key of ["latest", "average", "sum"] as const) {
+    const value = envelope[key];
+    if (value !== undefined && value !== null && value !== "") return value;
+  }
+  return null;
+}
+
+function parseNestedMetricValues(metricsRecord: Record<string, unknown>): WearableMetricValue[] {
+  const metrics: WearableMetricValue[] = [];
+
+  for (const [rawKey, rawValue] of Object.entries(metricsRecord)) {
+    if (!isMetricEnvelope(rawValue)) continue;
+    const primary = readPrimaryMetricValue(rawValue);
+    if (primary === null || primary === undefined || primary === "") continue;
+
+    const unit = readNullableString(rawValue.unit);
+    const trend = readFiniteNumber(rawValue.trend);
+    if (typeof primary === "number" && Number.isFinite(primary)) {
+      metrics.push({ kind: "number", label: toDisplayLabel(rawKey), value: primary, unit, trend });
+      continue;
+    }
+    if (typeof primary === "string" && primary.trim() !== "") {
+      metrics.push({
+        kind: "string",
+        label: toDisplayLabel(rawKey),
+        value: primary.trim(),
+        unit,
+        trend,
+      });
+      continue;
+    }
+    if (typeof primary === "boolean") {
+      metrics.push({ kind: "boolean", label: toDisplayLabel(rawKey), value: primary, unit, trend });
+    }
+  }
+
+  return metrics;
+}
+
+function sumNestedSampleCount(metricsRecord: Record<string, unknown> | null): number | null {
+  if (!metricsRecord) return null;
+  let total = 0;
+  let sawSampleCount = false;
+  for (const value of Object.values(metricsRecord)) {
+    const envelope = asRecord(value);
+    if (!envelope) continue;
+    const sampleCount = readNonNegInt(envelope.sampleCount);
+    if (sampleCount === null) continue;
+    total += sampleCount;
+    sawSampleCount = true;
+  }
+  return sawSampleCount ? total : null;
 }
 
 function parseMetricValues(raw: Record<string, unknown>): WearableMetricValue[] {
@@ -242,6 +318,7 @@ function parseMetricValues(raw: Record<string, unknown>): WearableMetricValue[] 
 
 function parseMetricGroup(spec: GroupSpec, raw: unknown): WearableMetricGroup {
   const row = asRecord(raw) ?? {};
+  const nestedMetrics = asRecord(row.metrics);
   const status =
     readNullableString(row.status) ??
     readNullableString(row.syncStatus) ??
@@ -249,10 +326,15 @@ function parseMetricGroup(spec: GroupSpec, raw: unknown): WearableMetricGroup {
   const latestAt =
     readNullableString(row.latestAt) ??
     readNullableString(row.latestSyncAt) ??
+    readNullableString(row.lastSyncAt) ??
     readNullableString(row.recordedAt) ??
     readNullableString(row.timestamp);
-  const sampleCount = readNonNegInt(row.sampleCount) ?? readNonNegInt(row.count);
-  const metrics = parseMetricValues(row);
+  const sampleCount =
+    readNonNegInt(row.sampleCount) ??
+    readNonNegInt(row.count) ??
+    readNonNegInt(row.totalCount) ??
+    sumNestedSampleCount(nestedMetrics);
+  const metrics = nestedMetrics ? parseNestedMetricValues(nestedMetrics) : parseMetricValues(row);
 
   return {
     key: spec.key,
@@ -286,6 +368,46 @@ function resolveGroupSource(
   return null;
 }
 
+function readPeriodBound(
+  groups: Record<GroupKey, WearableMetricGroup>,
+  field: "periodStart" | "periodEnd",
+): string {
+  for (const group of Object.values(groups)) {
+    const value = readString(group.source[field]);
+    if (value !== "") return value;
+  }
+  return "";
+}
+
+function buildConnectionGroupSource(
+  groupsRecord: Record<string, unknown>,
+  record: Record<string, unknown>,
+): Record<string, unknown> | null {
+  const connection =
+    asRecord(groupsRecord.connection) ??
+    asRecord(groupsRecord.connectionSync) ??
+    asRecord(record.connection) ??
+    asRecord(record.connectionSync);
+  const sync = asRecord(groupsRecord.syncStatus) ?? asRecord(record.syncStatus);
+  if (!connection && !sync) return null;
+
+  const latestRun = sync ? asRecord(sync.latestSyncRun) : null;
+  const availability = connection ? asRecord(connection.dataAvailability) : null;
+  const lastSyncAt =
+    readNullableString(connection?.lastSyncAt) ??
+    readNullableString(sync?.lastSuccessTime) ??
+    readNullableString(latestRun?.completedAt) ??
+    readNullableString(latestRun?.startedAt);
+  const sampleCount = readNonNegInt(availability?.metricSampleCount);
+
+  return {
+    ...(connection ?? {}),
+    ...(lastSyncAt ? { lastSyncAt } : {}),
+    ...(sampleCount !== null ? { sampleCount } : {}),
+    latestSyncStatus: readNullableString(latestRun?.status),
+  };
+}
+
 export function parseWearableSummaryPayload(payload: unknown): WearableSummary {
   const record = unwrapWearableSummaryPayload(payload);
   const groupsRecord =
@@ -293,13 +415,18 @@ export function parseWearableSummaryPayload(payload: unknown): WearableSummary {
     asRecord(record.summaryGroups) ??
     asRecord(record.sections) ??
     {};
+  const connectionSource = buildConnectionGroupSource(groupsRecord, record);
+  const connection = asRecord(connectionSource);
+  const sync = asRecord(groupsRecord.syncStatus) ?? asRecord(record.syncStatus);
+  const latestRun = sync ? asRecord(sync.latestSyncRun) : null;
 
   const parsedGroups = GROUP_SPECS.reduce<Record<GroupKey, WearableMetricGroup>>(
     (acc, spec) => {
-      acc[spec.key] = parseMetricGroup(
-        spec,
-        resolveGroupSource(spec, groupsRecord, record),
-      );
+      const source =
+        spec.key === "connectionSync"
+          ? connectionSource ?? resolveGroupSource(spec, groupsRecord, record)
+          : resolveGroupSource(spec, groupsRecord, record);
+      acc[spec.key] = parseMetricGroup(spec, source);
       return acc;
     },
     {} as Record<GroupKey, WearableMetricGroup>,
@@ -317,16 +444,24 @@ export function parseWearableSummaryPayload(payload: unknown): WearableSummary {
 
   return {
     athleteId: readString(record.athleteId),
-    startDate: readString(record.startDate),
-    endDate: readString(record.endDate),
+    startDate: readString(record.startDate) || readPeriodBound(parsedGroups, "periodStart"),
+    endDate: readString(record.endDate) || readPeriodBound(parsedGroups, "periodEnd"),
     providerName:
       readNullableString(record.providerName) ??
       readNullableString(record.provider) ??
-      readNullableString(record.wearableProvider),
-    connectionStatus: readNullableString(record.connectionStatus),
-    syncStatus: readNullableString(record.syncStatus),
+      readNullableString(record.wearableProvider) ??
+      readNullableString(connection?.provider),
+    connectionStatus:
+      readNullableString(record.connectionStatus) ?? readNullableString(connection?.status),
+    syncStatus:
+      readNullableString(record.syncStatus) ?? readNullableString(latestRun?.status),
     latestSyncAt:
-      readNullableString(record.latestSyncAt) ?? readNullableString(record.lastSyncAt),
+      readNullableString(record.latestSyncAt) ??
+      readNullableString(record.lastSyncAt) ??
+      readNullableString(connection?.lastSyncAt) ??
+      readNullableString(sync?.lastSuccessTime) ??
+      readNullableString(latestRun?.completedAt) ??
+      readNullableString(latestRun?.startedAt),
     hasData,
     groups: parsedGroups,
   };

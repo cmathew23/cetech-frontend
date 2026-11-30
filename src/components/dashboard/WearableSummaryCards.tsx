@@ -50,10 +50,14 @@ const METRIC_DEFINITIONS: Record<string, MetricDefinition[]> = {
     { label: "Last Sync", candidates: ["lastSyncAt", "latestSyncAt", "latestAt", "syncAt"], formatter: "date" },
     {
       label: "Open Wearables User Linked",
-      candidates: ["openWearablesUserLinked", "openWearablesLinked", "userLinked"],
+      candidates: ["hasOpenWearablesUserId", "openWearablesUserLinked", "openWearablesLinked", "userLinked"],
       formatter: "boolean",
     },
-    { label: "Latest Sync Status", candidates: ["syncStatus", "latestSyncStatus", "connectionStatus"], formatter: "text" },
+    {
+      label: "Latest Sync Status",
+      candidates: ["latestSyncStatus", "syncStatus", "connectionStatus"],
+      formatter: "text",
+    },
   ],
   recoveryReadiness: [
     { label: "Sleep Duration", candidates: ["sleepDuration", "sleepDurationHours", "latestSleepDuration", "averageSleepDuration"] },
@@ -74,21 +78,21 @@ const METRIC_DEFINITIONS: Record<string, MetricDefinition[]> = {
     { label: "Total Calories", candidates: ["totalCalories", "averageTotalCalories"] },
     { label: "Active Minutes", candidates: ["activeMinutes", "totalActiveMinutes", "averageActiveMinutes"] },
     { label: "Sedentary Minutes", candidates: ["sedentaryMinutes", "totalSedentaryMinutes", "averageSedentaryMinutes"] },
-    { label: "Light Intensity Minutes", candidates: ["lightIntensityMinutes", "totalLightIntensityMinutes", "averageLightIntensityMinutes"] },
-    { label: "Moderate Intensity Minutes", candidates: ["moderateIntensityMinutes", "totalModerateIntensityMinutes", "averageModerateIntensityMinutes"] },
-    { label: "Vigorous Intensity Minutes", candidates: ["vigorousIntensityMinutes", "totalVigorousIntensityMinutes", "averageVigorousIntensityMinutes"] },
+    { label: "Light Intensity Minutes", candidates: ["intensityLightMinutes", "lightIntensityMinutes", "totalLightIntensityMinutes", "averageLightIntensityMinutes"] },
+    { label: "Moderate Intensity Minutes", candidates: ["intensityModerateMinutes", "moderateIntensityMinutes", "totalModerateIntensityMinutes", "averageModerateIntensityMinutes"] },
+    { label: "Vigorous Intensity Minutes", candidates: ["intensityVigorousMinutes", "vigorousIntensityMinutes", "totalVigorousIntensityMinutes", "averageVigorousIntensityMinutes"] },
     { label: "Distance", candidates: ["distance", "totalDistance", "averageDistance"] },
-    { label: "Elevation Gain", candidates: ["elevationGain", "totalElevationGain", "averageElevationGain"] },
+    { label: "Elevation Gain", candidates: ["elevation", "elevationGain", "totalElevationGain", "averageElevationGain"] },
     { label: "Floors Climbed", candidates: ["floorsClimbed", "totalFloorsClimbed", "averageFloorsClimbed"] },
     { label: "Average MET", candidates: ["averageMet", "averageMets", "metAverage"] },
     { label: "Physical Effort", candidates: ["physicalEffort", "latestPhysicalEffort", "averagePhysicalEffort"] },
   ],
   cardiovascularFitness: [
     { label: "VO2 Max", candidates: ["vo2Max", "latestVo2Max", "averageVo2Max"] },
-    { label: "Average Heart Rate", candidates: ["averageHeartRate", "avgHeartRate"] },
-    { label: "Maximum Heart Rate", candidates: ["maximumHeartRate", "maxHeartRate"] },
-    { label: "Minimum Heart Rate", candidates: ["minimumHeartRate", "minHeartRate"] },
-    { label: "Latest Heart Rate", candidates: ["latestHeartRate", "heartRate"] },
+    { label: "Average Heart Rate", candidates: ["heartRateAverage", "averageHeartRate", "avgHeartRate"] },
+    { label: "Maximum Heart Rate", candidates: ["heartRateMax", "maximumHeartRate", "maxHeartRate"] },
+    { label: "Minimum Heart Rate", candidates: ["heartRateMin", "minimumHeartRate", "minHeartRate"] },
+    { label: "Latest Heart Rate", candidates: ["heartRateLatest", "latestHeartRate", "heartRate"] },
     { label: "Fitness Age", candidates: ["fitnessAge", "latestFitnessAge"] },
   ],
   workoutPerformance: [
@@ -104,8 +108,8 @@ const METRIC_DEFINITIONS: Record<string, MetricDefinition[]> = {
   movementQuality: [
     { label: "Walking Step Length", candidates: ["walkingStepLength", "latestWalkingStepLength", "averageWalkingStepLength"] },
     { label: "Walking Speed", candidates: ["walkingSpeed", "latestWalkingSpeed", "averageWalkingSpeed"] },
-    { label: "Double Support %", candidates: ["doubleSupportPercent", "latestDoubleSupportPercent", "averageDoubleSupportPercent"] },
-    { label: "Walking Asymmetry %", candidates: ["walkingAsymmetryPercent", "latestWalkingAsymmetryPercent", "averageWalkingAsymmetryPercent"] },
+    { label: "Double Support %", candidates: ["walkingDoubleSupportPercentage", "doubleSupportPercent", "latestDoubleSupportPercent", "averageDoubleSupportPercent"] },
+    { label: "Walking Asymmetry %", candidates: ["walkingAsymmetryPercentage", "walkingAsymmetryPercent", "latestWalkingAsymmetryPercent", "averageWalkingAsymmetryPercent"] },
     { label: "Walking Steadiness", candidates: ["walkingSteadiness", "latestWalkingSteadiness", "averageWalkingSteadiness"] },
     { label: "Stair Ascent Speed", candidates: ["stairAscentSpeed", "latestStairAscentSpeed", "averageStairAscentSpeed"] },
     { label: "Stair Descent Speed", candidates: ["stairDescentSpeed", "latestStairDescentSpeed", "averageStairDescentSpeed"] },
@@ -130,9 +134,9 @@ const METRIC_DEFINITIONS: Record<string, MetricDefinition[]> = {
     { label: "Hydration", candidates: ["hydration", "latestHydration", "averageHydration"] },
   ],
   metadataProviderData: [
-    { label: "Metadata Artifacts", candidates: ["metadataArtifacts", "artifactCount", "metadataCount"] },
-    { label: "Source Types", candidates: ["sourceTypes", "sources", "providerSources"], formatter: "text" },
-    { label: "Recent Provider Records", candidates: ["recentProviderRecords", "providerRecordCount", "recentRecords"] },
+    { label: "Metadata Artifacts", candidates: ["totalCount", "metadataArtifacts", "artifactCount", "metadataCount"] },
+    { label: "Source Types", candidates: ["countBySourceType", "sourceTypes", "sources", "providerSources"], formatter: "text" },
+    { label: "Recent Provider Records", candidates: ["recentExamples", "recentProviderRecords", "providerRecordCount", "recentRecords"] },
   ],
 };
 
@@ -142,11 +146,53 @@ function isLikelyDateString(value: string): boolean {
   return parseToLocalDate(trimmed) !== null;
 }
 
+function isMetricEnvelope(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  return (
+    "noData" in value ||
+    "latest" in value ||
+    "average" in value ||
+    "sum" in value ||
+    "trend" in value ||
+    "unit" in value
+  );
+}
+
+function formatMetricEnvelope(record: Record<string, unknown>): string {
+  if (record.noData === true) return WEARABLE_METRIC_NO_VALUE;
+
+  if (record.latest !== undefined && record.latest !== null && record.latest !== "") {
+    return formatMetricDisplay(record.latest, undefined);
+  }
+  if (record.average !== undefined && record.average !== null && record.average !== "") {
+    return formatMetricDisplay(record.average, undefined);
+  }
+  if (record.sum !== undefined && record.sum !== null && record.sum !== "") {
+    return formatMetricDisplay(record.sum, undefined);
+  }
+  if (
+    record.min !== undefined &&
+    record.min !== null &&
+    record.max !== undefined &&
+    record.max !== null
+  ) {
+    return `${formatMetricDisplay(record.min, undefined)} / ${formatMetricDisplay(record.max, undefined)}`;
+  }
+
+  return WEARABLE_METRIC_NO_VALUE;
+}
+
 function formatMetricDisplay(
   value: unknown,
   formatter: MetricDefinition["formatter"] | undefined,
 ): string {
+  if (isMetricEnvelope(value)) return formatMetricEnvelope(value);
   if (value === null || value === undefined) return WEARABLE_METRIC_NO_VALUE;
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const entries = Object.entries(value).filter(([, entry]) => entry !== undefined && entry !== null);
+    if (entries.length === 0) return WEARABLE_METRIC_NO_VALUE;
+    return entries.map(([key, entry]) => `${key}: ${String(entry)}`).join(", ");
+  }
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (typeof value === "number" && Number.isFinite(value)) {
     return Number.isInteger(value)
@@ -176,8 +222,24 @@ function formatMetricDisplay(
 }
 
 function findMetricValue(source: Record<string, unknown>, candidates: string[]): unknown {
+  const metrics = source.metrics;
+  if (metrics && typeof metrics === "object" && !Array.isArray(metrics)) {
+    const metricRecord = metrics as Record<string, unknown>;
+    for (const key of candidates) {
+      if (!Object.prototype.hasOwnProperty.call(metricRecord, key)) continue;
+      const entry = metricRecord[key];
+      if (entry === undefined || entry === null || entry === "") continue;
+      return entry;
+    }
+  }
+
   for (const key of candidates) {
     const direct = source[key];
+    if (Array.isArray(direct)) {
+      if (direct.length === 0) continue;
+      if (direct.every((item) => item !== null && typeof item === "object")) return direct.length;
+      return direct;
+    }
     if (direct !== undefined && direct !== null && direct !== "") return direct;
   }
 
@@ -198,7 +260,9 @@ function findMetricValue(source: Record<string, unknown>, candidates: string[]):
   return null;
 }
 
-function buildMetricRows(group: WearableMetricGroup): Array<{ label: string; value: string }> {
+export function buildWearableMetricRows(
+  group: WearableMetricGroup,
+): Array<{ label: string; value: string }> {
   const definitions = METRIC_DEFINITIONS[group.key] ?? [];
   return definitions.map((definition) => ({
     label: definition.label,
@@ -222,7 +286,7 @@ function MetricRow({
 }
 
 function WearableGroupCard({ group }: { group: WearableMetricGroup }) {
-  const rows = buildMetricRows(group);
+  const rows = buildWearableMetricRows(group);
   const hasAnyRowData = rows.some((row) => row.value !== WEARABLE_METRIC_NO_VALUE);
 
   return (

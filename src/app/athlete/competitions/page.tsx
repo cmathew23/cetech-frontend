@@ -29,7 +29,7 @@ export default function AthleteCompetitionsPage() {
     planningIds.phase === "loading" ||
     (planningIds.phase === "ready" && sportCode === null)
   ) {
-    return <DashboardLayout sidebar={<AthleteSidebar />} />;
+    return <DashboardLayout sidebar={<AthleteSidebar />}>{null}</DashboardLayout>;
   }
 
   return (

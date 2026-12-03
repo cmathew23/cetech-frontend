@@ -1,6 +1,7 @@
 import { paths } from "@/config/endpoints";
 import { adaptBackendSuccess } from "@/lib/api/adaptBackendSuccess";
 import { apiRequest } from "@/lib/apiClient";
+import { resolveWearableProviderAvailability } from "@/lib/wearableProviders";
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -109,15 +110,27 @@ function parseWearableProvider(raw: unknown): WearableProvider | null {
     readString(record.disabledReason) ||
     readString(record.disabled_reason) ||
     null;
+  const availability = resolveWearableProviderAvailability({
+    provider,
+    name,
+    connectSupported,
+    connectionMode,
+    isEnabled: readBoolean(record.is_enabled) ?? readBoolean(record.isEnabled),
+    hasCloudApi: readBoolean(record.has_cloud_api) ?? readBoolean(record.hasCloudApi),
+    credentialsConfigured:
+      readBoolean(record.credentialsConfigured) ??
+      readBoolean(record.credentials_configured),
+    disabledReason: disabledReason !== "" ? disabledReason : null,
+  });
 
   return {
     provider,
-    name,
+    name: availability.name,
     iconUrl,
     liveSyncMode: liveSyncMode !== "" ? liveSyncMode : null,
-    connectSupported,
-    connectionMode,
-    disabledReason: disabledReason !== "" ? disabledReason : null,
+    connectSupported: availability.connectSupported,
+    connectionMode: availability.connectionMode,
+    disabledReason: availability.disabledReason,
   };
 }
 

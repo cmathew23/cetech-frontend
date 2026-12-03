@@ -1,7 +1,7 @@
 /**
  * Open Wearables v0.11 provider identities for the Golf wearable connection flow.
- * Display and connect decisions stay here so settings and the summary provider row
- * share one mapping. Metric rows and dashboard layout are unchanged.
+ * Display and connect decisions stay here so settings and the summary provider
+ * heading share one mapping.
  */
 
 export const OPEN_WEARABLES_PROVIDER_IDENTITIES = [

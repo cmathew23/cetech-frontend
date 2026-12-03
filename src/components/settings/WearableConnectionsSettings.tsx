@@ -11,7 +11,6 @@ import {
   fetchWearableProviders,
   formatWearableConnectionStatusLabel,
   isSafeWearableAuthorizationUrl,
-  normalizeWearableProviderKey,
   openWearableAuthorizationInNewTab,
   refreshWearableConnection,
   type WearableConnection,
@@ -20,6 +19,11 @@ import {
 import { formatDateTime } from "@/lib/dateTime";
 import { isNormalizedApiError } from "@/lib/apiClient";
 import { formatHumanReadableOrCopy } from "@/lib/textFormat";
+import {
+  canStartWearableCloudOAuth,
+  formatWearableProviderLabel,
+  wearableProviderMatchKey,
+} from "@/lib/wearableProviders";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 function formatApiError(e: unknown, fallback: string): string {
@@ -59,7 +63,7 @@ function ConnectionStatusBlock({ connection }: { connection: WearableConnection 
         />
         <DetailRow
           label="Provider"
-          value={formatHumanReadableOrCopy(connection.provider, "—")}
+          value={formatWearableProviderLabel(connection.provider, "connection")}
         />
         <DetailRow
           label="Last Sync"
@@ -160,7 +164,9 @@ function ProviderCard({
             </div>
           ) : (
             <Button type="button" variant="secondary" disabled>
-              Mobile app required
+              {provider.connectionMode === "MOBILE_SDK_REQUIRED"
+                ? "Mobile app required"
+                : "Not configured"}
             </Button>
           )}
           {connection ? (
@@ -226,7 +232,7 @@ export function WearableConnectionsSettings() {
   const connectionsByProvider = useMemo(() => {
     const map = new Map<string, WearableConnection>();
     for (const connection of connections) {
-      map.set(normalizeWearableProviderKey(connection.provider), connection);
+      map.set(wearableProviderMatchKey(connection.provider, "connection"), connection);
     }
     return map;
   }, [connections]);
@@ -284,8 +290,15 @@ export function WearableConnectionsSettings() {
     setActiveCardProvider(provider.provider);
     setCardActionError(null);
     setRedirectMessage(null);
+    if (!canStartWearableCloudOAuth(provider)) {
+      setCardActionError(
+        provider.disabledReason ??
+          "This provider cannot start a cloud connection.",
+      );
+      return;
+    }
     setConnectingProvider(provider.provider);
-    const providerKey = normalizeWearableProviderKey(provider.provider);
+    const providerKey = wearableProviderMatchKey(provider.provider, "catalog");
     try {
       const result = await connectWearableProvider(
         entityId,
@@ -413,12 +426,12 @@ export function WearableConnectionsSettings() {
               {providers.map((provider) => {
                 const connection =
                   connectionsByProvider.get(
-                    normalizeWearableProviderKey(provider.provider),
+                    wearableProviderMatchKey(provider.provider, "catalog"),
                   ) ?? null;
                 const isActiveCard =
                   activeCardProvider !== null &&
-                  normalizeWearableProviderKey(activeCardProvider) ===
-                    normalizeWearableProviderKey(provider.provider);
+                  wearableProviderMatchKey(activeCardProvider, "catalog") ===
+                    wearableProviderMatchKey(provider.provider, "catalog");
                 return (
                   <ProviderCard
                     key={provider.provider}
@@ -432,7 +445,7 @@ export function WearableConnectionsSettings() {
                     actionError={isActiveCard ? cardActionError : null}
                     authorizationUrl={
                       authorizationUrlByProvider[
-                        normalizeWearableProviderKey(provider.provider)
+                        wearableProviderMatchKey(provider.provider, "catalog")
                       ] ?? null
                     }
                     onConnect={() => void handleConnect(provider)}

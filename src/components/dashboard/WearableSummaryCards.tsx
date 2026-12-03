@@ -6,6 +6,7 @@ import {
   type WearableSummary,
 } from "@/lib/api/wearableSummary";
 import { formatDateOnly, formatDateOrDateTime, parseToLocalDate } from "@/lib/dateTime";
+import { formatWearableProviderLabel } from "@/lib/wearableProviders";
 import { cn } from "@/lib/utils";
 
 const WEARABLE_METRIC_NO_VALUE = "NA";
@@ -32,7 +33,7 @@ function GroupMeta({
 type MetricDefinition = {
   label: string;
   candidates: string[];
-  formatter?: "date" | "datetime" | "boolean" | "text";
+  formatter?: "date" | "datetime" | "boolean" | "text" | "provider";
 };
 
 export type WearableViewerContext =
@@ -46,7 +47,7 @@ export type WearableViewerContext =
 const METRIC_DEFINITIONS: Record<string, MetricDefinition[]> = {
   connectionSync: [
     { label: "Wearable Status", candidates: ["wearableStatus", "status"], formatter: "text" },
-    { label: "Provider", candidates: ["providerName", "provider", "wearableProvider"], formatter: "text" },
+    { label: "Provider", candidates: ["providerName", "provider", "wearableProvider"], formatter: "provider" },
     { label: "Last Sync", candidates: ["lastSyncAt", "latestSyncAt", "latestAt", "syncAt"], formatter: "date" },
     {
       label: "Open Wearables User Linked",
@@ -215,6 +216,7 @@ function formatMetricDisplay(
     if (normalized === "true") return "Yes";
     if (normalized === "false") return "No";
   }
+  if (formatter === "provider") return formatWearableProviderLabel(text, "summary");
   if (isLikelyDateString(text)) {
     return formatDateOrDateTime(text, text);
   }

@@ -287,7 +287,7 @@ describe("wearable summary contract mapping", () => {
     const connection = buildWearableMetricRows(summary.groups.connectionSync);
     expect(connection).toEqual([
       { label: "Wearable Status", value: "CONNECTED" },
-      { label: "Provider", value: "garmin" },
+      { label: "Provider", value: "Garmin" },
       { label: "Last Sync", value: expect.any(String) },
       { label: "Open Wearables User Linked", value: "Yes" },
       { label: "Latest Sync Status", value: "SUCCESS" },
@@ -338,9 +338,44 @@ describe("wearable summary contract mapping", () => {
       expect(html).toContain(`>${row.value}<`);
     }
     expect(html).not.toContain(">NA<");
-    expect(html).toContain("garmin");
+    expect(html).toContain("Garmin");
     expect(html).toContain("CONNECTED");
     expect(html).toContain(formatDateOnly(summary.startDate));
     expect(html).toContain(formatDateOnly(summary.endDate));
+  });
+
+  it("keeps the 62 metric rows when the summary provider is a v0.11 identity", () => {
+    const providers = [
+      ["GOOGLE_HEALTH", "Google Health"],
+      ["HEALTH_CONNECT", "Health Connect"],
+      ["GOOGLE_FIT", "Google Fit"],
+      ["FITBIT", "Fitbit"],
+      ["SENSORBIO", "SensorBio"],
+      ["WITHINGS", "Withings"],
+      ["APPLE_HEALTH", "Apple Health"],
+    ] as const;
+
+    for (const [provider, label] of providers) {
+      const payload = contractPayload();
+      payload.connection.provider = provider;
+      const summary = parseWearableSummaryPayload({ success: true, data: payload });
+      const rows = [
+        summary.groups.recoveryReadiness,
+        summary.groups.activityTrainingLoad,
+        summary.groups.cardiovascularFitness,
+        summary.groups.workoutPerformance,
+        summary.groups.movementQuality,
+        summary.groups.bodyHealthMetrics,
+      ].flatMap((group) => buildWearableMetricRows(group));
+
+      expect(rows).toHaveLength(62);
+      expect(rows.map((row) => row.label)).toEqual(METRIC_ROWS.map((row) => row[1]));
+      expect(summary.providerName).toBe(provider);
+      expect(
+        buildWearableMetricRows(summary.groups.connectionSync).find(
+          (row) => row.label === "Provider",
+        )?.value,
+      ).toBe(label);
+    }
   });
 });

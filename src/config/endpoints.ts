@@ -132,12 +132,12 @@ export const paths = {
     athleteWearableSummary: (
       entityId: string,
       athleteId: string,
-      query: { startDate: string; endDate: string },
+      query: { date: string; timeZone: string },
     ) => {
       const base = `/entities/${encodeURIComponent(entityId)}/athletes/${encodeURIComponent(athleteId)}/wearables/summary`;
       const params = new URLSearchParams();
-      params.set("startDate", query.startDate);
-      params.set("endDate", query.endDate);
+      params.set("date", query.date);
+      params.set("timeZone", query.timeZone);
       return `${base}?${params.toString()}`;
     },
     athleteSportMetricsGolfWeeklySummary: (

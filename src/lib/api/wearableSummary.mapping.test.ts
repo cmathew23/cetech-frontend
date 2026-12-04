@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { WearableSummaryCards } from "@/components/dashboard/WearableSummaryCards";
 import { paths } from "@/config/endpoints";
 import {
+  GOOGLE_HEALTH_DASHBOARD_GROUPS,
   hasWearableSummaryData,
   parseWearableSummaryPayload,
 } from "@/lib/api/wearableSummary";
@@ -31,6 +32,12 @@ const payload = {
             displayLabel: "Floors Climbed",
             value: 0,
             unit: "count",
+          },
+          {
+            metricIdentifier: "DISTANCE_METERS",
+            displayLabel: "Distance",
+            value: 5540,
+            unit: "m",
           },
           {
             metricIdentifier: "SKIN_TEMPERATURE_DEVIATION",
@@ -97,6 +104,7 @@ describe("daily wearable summary", () => {
     expect(summary.providers[0]?.metrics.map((metric) => metric.metricIdentifier)).toEqual([
       "STEPS",
       "FLOORS_CLIMBED",
+      "DISTANCE_METERS",
     ]);
     expect(summary.providers[0]?.metrics[1]).toMatchObject({ value: "0", unit: "count" });
     expect(hasWearableSummaryData(summary)).toBe(true);
@@ -109,7 +117,9 @@ describe("daily wearable summary", () => {
     expect(html).toContain("Garmin");
     expect(html).toContain("Steps");
     expect(html).toContain("5,122 count");
+    expect(html).toContain("5.54 km");
     expect(html).toContain("0 count");
+    expect(html).toContain("lg:grid-cols-3");
     expect(html).toContain("Heart Rate");
     expect(html).toContain("—");
     for (const label of [
@@ -120,7 +130,9 @@ describe("daily wearable summary", () => {
       "Energy Minutes",
       "Blood Pressure",
     ]) {
-      expect(html).toContain(`${label}</dt><dd class="text-right text-xs font-normal text-textPrimary">—</dd>`);
+      expect(html).toContain(
+        `${label}</dt><dd class="shrink-0 whitespace-nowrap text-right text-xs font-medium text-textPrimary">—</dd>`,
+      );
     }
     expect(html).toContain("Resting Heart Rate");
     expect(html).toContain("48 bpm");
@@ -129,6 +141,24 @@ describe("daily wearable summary", () => {
     expect(html).not.toContain("Nutrition");
     expect(html).not.toContain("Meals");
     expect(html).not.toContain(">NA<");
+    const identifiers = (title: string) =>
+      GOOGLE_HEALTH_DASHBOARD_GROUPS.find((group) => group.title === title)?.metrics.map(
+        (metric) => metric.metricIdentifier,
+      ) ?? [];
+    expect(identifiers("Fitness")).toEqual(
+      expect.arrayContaining([
+        "ACTIVE_CALORIES_KCAL",
+        "HEART_RATE_ZONE_1_MINUTES",
+        "HEART_RATE_ZONE_2_MINUTES",
+        "HEART_RATE_ZONE_3_MINUTES",
+      ]),
+    );
+    expect(identifiers("Heart")).not.toEqual(
+      expect.arrayContaining(["HEART_RATE_ZONE_1_MINUTES"]),
+    );
+    expect(identifiers("Metabolic")).not.toEqual(
+      expect.arrayContaining(["ACTIVE_CALORIES_KCAL"]),
+    );
   });
 
   it("treats a date with no measurements as empty", () => {

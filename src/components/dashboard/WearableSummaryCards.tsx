@@ -67,6 +67,34 @@ function suppliedMetric(provider: WearableDailyProvider, metricIdentifier: strin
   return provider.metrics.find((metric) => metric.metricIdentifier === metricIdentifier);
 }
 
+function formatGoogleHealthDistance(metric: WearableDailyMetric): string | null {
+  if (metric.metricIdentifier !== "DISTANCE_METERS" && metric.metricIdentifier !== "RUNNING_DISTANCE_METERS") {
+    return null;
+  }
+  if (metric.value === null) return null;
+  const numeric = Number(metric.value.replace(/,/g, ""));
+  if (!Number.isFinite(numeric)) return null;
+  const unit = (metric.unit ?? "m").trim().toLowerCase();
+  const kilometres = unit === "km" ? numeric : numeric / 1000;
+  return `${kilometres.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} km`;
+}
+
+function googleHealthMetricValue(metric: WearableDailyMetric): string {
+  return formatGoogleHealthDistance(metric) ?? metricValue(metric);
+}
+
+function GoogleHealthMetricRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <dt className="text-xs font-medium text-textSecondary">{label}</dt>
+      <dd className="shrink-0 whitespace-nowrap text-right text-xs font-medium text-textPrimary">{value}</dd>
+    </div>
+  );
+}
+
 function googleHealthCards(provider: WearableDailyProvider) {
   const providerLabel = formatWearableProviderLabel(provider.provider, "summary");
   const catalogIds = new Set(
@@ -75,38 +103,53 @@ function googleHealthCards(provider: WearableDailyProvider) {
   const extras = provider.metrics.filter((metric) => !catalogIds.has(metric.metricIdentifier));
   const cardKey = provider.connectionId !== "" ? provider.connectionId : provider.provider;
   return [
-    <div key={cardKey} className="rounded-md border border-border bg-card p-4">
-      <p className="text-sm font-normal text-textPrimary">{providerLabel}</p>
-      {GOOGLE_HEALTH_DASHBOARD_GROUPS.map((group) => {
-        const metrics = group.metrics.map((definition) => {
-          const actual = suppliedMetric(provider, definition.metricIdentifier);
-          return {
-            metricIdentifier: definition.metricIdentifier,
-            displayLabel: actual?.displayLabel || definition.displayLabel,
-            value: actual?.value ?? null,
-            unit:
-              actual?.value !== null && actual?.value !== undefined
-                ? actual.unit ?? definition.unit
-                : definition.unit,
-            schedule: actual?.schedule ?? null,
-          };
-        });
-        if (group.title === "Vitals") metrics.push(...extras);
-        return (
-          <div key={`${cardKey}-${group.title}`} className="mt-3">
-            <p className="text-xs font-medium text-textPrimary">{group.title}</p>
-            <dl className="mt-1 grid grid-cols-1 gap-x-4 md:grid-cols-2">
-              {metrics.map((metric, index) => (
-                <MetricRow
-                  key={`${cardKey}-${group.title}-${metric.metricIdentifier}-${index}`}
-                  label={metric.displayLabel}
-                  value={metricValue(metric)}
-                />
-              ))}
-            </dl>
-          </div>
-        );
-      })}
+    <div key={cardKey} className="col-span-full w-full">
+      <p className="text-sm font-medium text-textPrimary">{providerLabel}</p>
+      <div className="mt-3 grid w-full grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+        {GOOGLE_HEALTH_DASHBOARD_GROUPS.map((group) => {
+          const metrics = group.metrics.map((definition) => {
+            const actual = suppliedMetric(provider, definition.metricIdentifier);
+            return {
+              metricIdentifier: definition.metricIdentifier,
+              displayLabel: actual?.displayLabel || definition.displayLabel,
+              value: actual?.value ?? null,
+              unit:
+                actual?.value !== null && actual?.value !== undefined
+                  ? actual.unit ?? definition.unit
+                  : definition.unit,
+              schedule: actual?.schedule ?? null,
+            };
+          });
+          if (group.title === "Vitals") metrics.push(...extras);
+          const wide = group.title === "Vitals";
+          return (
+            <div
+              key={`${cardKey}-${group.title}`}
+              className={`rounded-md border border-border bg-card p-4 ${wide ? "md:col-span-2 lg:col-span-3" : ""}`}
+            >
+              <p className="border-b border-border pb-2 text-sm font-medium text-textPrimary">{group.title}</p>
+              <dl className={wide ? "mt-3 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4" : "mt-3 space-y-2"}>
+                {metrics.map((metric, index) =>
+                  wide ? (
+                    <div key={`${cardKey}-${group.title}-${metric.metricIdentifier}-${index}`}>
+                      <dt className="text-xs font-medium text-textSecondary">{metric.displayLabel}</dt>
+                      <dd className="mt-1 whitespace-nowrap text-sm font-medium text-textPrimary">
+                        {googleHealthMetricValue(metric)}
+                      </dd>
+                    </div>
+                  ) : (
+                    <GoogleHealthMetricRow
+                      key={`${cardKey}-${group.title}-${metric.metricIdentifier}-${index}`}
+                      label={metric.displayLabel}
+                      value={googleHealthMetricValue(metric)}
+                    />
+                  ),
+                )}
+              </dl>
+            </div>
+          );
+        })}
+      </div>
     </div>,
   ];
 }

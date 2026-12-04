@@ -53,9 +53,6 @@ export const GOOGLE_HEALTH_DASHBOARD_GROUPS: ReadonlyArray<{
       { metricIdentifier: "RESTING_HEART_RATE", displayLabel: "Resting Heart Rate", unit: "bpm" },
       { metricIdentifier: "HRV_RMSSD", displayLabel: "HRV RMSSD", unit: "ms" },
       { metricIdentifier: "HRV_SDNN", displayLabel: "HRV SDNN", unit: "ms" },
-      { metricIdentifier: "HEART_RATE_ZONE_1_MINUTES", displayLabel: "Active Zone Minutes - Fat Burn", unit: "minutes" },
-      { metricIdentifier: "HEART_RATE_ZONE_2_MINUTES", displayLabel: "Active Zone Minutes - Cardio", unit: "minutes" },
-      { metricIdentifier: "HEART_RATE_ZONE_3_MINUTES", displayLabel: "Active Zone Minutes - Peak", unit: "minutes" },
       { metricIdentifier: "BLOOD_PRESSURE", displayLabel: "Blood Pressure", unit: "mmHg" },
     ],
   },
@@ -64,7 +61,6 @@ export const GOOGLE_HEALTH_DASHBOARD_GROUPS: ReadonlyArray<{
     metrics: [
       { metricIdentifier: "BODY_WEIGHT_KG", displayLabel: "Body Weight", unit: "kg" },
       { metricIdentifier: "BODY_FAT_PERCENT", displayLabel: "Body Fat Percentage", unit: "percent" },
-      { metricIdentifier: "ACTIVE_CALORIES_KCAL", displayLabel: "Energy Burned", unit: "kcal" },
     ],
   },
   {
@@ -87,6 +83,10 @@ export const GOOGLE_HEALTH_DASHBOARD_GROUPS: ReadonlyArray<{
       { metricIdentifier: "DISTANCE_METERS", displayLabel: "Distance", unit: "m" },
       { metricIdentifier: "RUNNING_DISTANCE_METERS", displayLabel: "Running Distance", unit: "m" },
       { metricIdentifier: "ACTIVITY_MINUTES", displayLabel: "Active Minutes", unit: "minutes" },
+      { metricIdentifier: "ACTIVE_CALORIES_KCAL", displayLabel: "Energy Burned", unit: "kcal" },
+      { metricIdentifier: "HEART_RATE_ZONE_1_MINUTES", displayLabel: "Active Zone Minutes - Fat Burn", unit: "minutes" },
+      { metricIdentifier: "HEART_RATE_ZONE_2_MINUTES", displayLabel: "Active Zone Minutes - Cardio", unit: "minutes" },
+      { metricIdentifier: "HEART_RATE_ZONE_3_MINUTES", displayLabel: "Active Zone Minutes - Peak", unit: "minutes" },
       { metricIdentifier: "SEDENTARY_MINUTES", displayLabel: "Sedentary Time", unit: "minutes" },
       { metricIdentifier: "INTENSITY_LIGHT_MINUTES", displayLabel: "Light Activity Time", unit: "minutes" },
       { metricIdentifier: "INTENSITY_MODERATE_MINUTES", displayLabel: "Moderate Activity Time", unit: "minutes" },

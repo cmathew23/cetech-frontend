@@ -120,6 +120,10 @@ describe("daily wearable summary", () => {
     expect(html).toContain("5.54 km");
     expect(html).toContain("0 count");
     expect(html).toContain("lg:grid-cols-3");
+    expect(html).toContain("items-start");
+    expect(html).toContain("Total Calories");
+    expect(html).toContain("Basal Calories");
+    expect(html).toContain("Blood Glucose");
     expect(html).toContain("Heart Rate");
     expect(html).toContain("—");
     for (const label of [
@@ -156,9 +160,19 @@ describe("daily wearable summary", () => {
     expect(identifiers("Heart")).not.toEqual(
       expect.arrayContaining(["HEART_RATE_ZONE_1_MINUTES"]),
     );
+    expect(identifiers("Metabolic")).toEqual(
+      expect.arrayContaining(["BLOOD_GLUCOSE", "TOTAL_CALORIES_KCAL", "BASAL_CALORIES_KCAL"]),
+    );
     expect(identifiers("Metabolic")).not.toEqual(
       expect.arrayContaining(["ACTIVE_CALORIES_KCAL"]),
     );
+    expect(identifiers("Vitals")).toEqual([
+      "RESPIRATORY_RATE",
+      "SPO2",
+      "RESTING_HEART_RATE",
+      "HRV_RMSSD",
+      "HRV_SDNN",
+    ]);
   });
 
   it("treats a date with no measurements as empty", () => {

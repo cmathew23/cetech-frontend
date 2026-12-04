@@ -61,6 +61,9 @@ export const GOOGLE_HEALTH_DASHBOARD_GROUPS: ReadonlyArray<{
     metrics: [
       { metricIdentifier: "BODY_WEIGHT_KG", displayLabel: "Body Weight", unit: "kg" },
       { metricIdentifier: "BODY_FAT_PERCENT", displayLabel: "Body Fat Percentage", unit: "percent" },
+      { metricIdentifier: "BLOOD_GLUCOSE", displayLabel: "Blood Glucose", unit: "mg/dL" },
+      { metricIdentifier: "TOTAL_CALORIES_KCAL", displayLabel: "Total Calories", unit: "kcal" },
+      { metricIdentifier: "BASAL_CALORIES_KCAL", displayLabel: "Basal Calories", unit: "kcal" },
     ],
   },
   {
@@ -115,7 +118,11 @@ export const GOOGLE_HEALTH_DASHBOARD_GROUPS: ReadonlyArray<{
   {
     title: "Vitals",
     metrics: [
-      { metricIdentifier: "BLOOD_GLUCOSE", displayLabel: "Blood Glucose", unit: "mg/dL" },
+      { metricIdentifier: "RESPIRATORY_RATE", displayLabel: "Breathing Rate", unit: "breaths/min" },
+      { metricIdentifier: "SPO2", displayLabel: "Blood Oxygen", unit: "percent" },
+      { metricIdentifier: "RESTING_HEART_RATE", displayLabel: "Resting Heart Rate", unit: "bpm" },
+      { metricIdentifier: "HRV_RMSSD", displayLabel: "HRV RMSSD", unit: "ms" },
+      { metricIdentifier: "HRV_SDNN", displayLabel: "HRV SDNN", unit: "ms" },
     ],
   },
 ];

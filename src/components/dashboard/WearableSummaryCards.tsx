@@ -105,7 +105,7 @@ function googleHealthCards(provider: WearableDailyProvider) {
   return [
     <div key={cardKey} className="col-span-full w-full">
       <p className="text-sm font-medium text-textPrimary">{providerLabel}</p>
-      <div className="mt-3 grid w-full grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-3 grid w-full grid-cols-1 items-start gap-3 md:grid-cols-2 lg:grid-cols-3">
         {GOOGLE_HEALTH_DASHBOARD_GROUPS.map((group) => {
           const metrics = group.metrics.map((definition) => {
             const actual = suppliedMetric(provider, definition.metricIdentifier);

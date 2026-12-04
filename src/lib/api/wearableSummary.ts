@@ -31,9 +31,94 @@ function formatSuppliedValue(value: unknown): string | null {
 export type WearableDailyMetric = {
   metricIdentifier: string;
   displayLabel: string;
-  value: string;
+  value: string | null;
+  unit: string | null;
+  schedule: { startTime: string | null; endTime: string | null } | null;
+};
+
+type GoogleHealthDashboardMetric = {
+  metricIdentifier: string;
+  displayLabel: string;
   unit: string | null;
 };
+
+export const GOOGLE_HEALTH_DASHBOARD_GROUPS: ReadonlyArray<{
+  title: string;
+  metrics: readonly GoogleHealthDashboardMetric[];
+}> = [
+  {
+    title: "Heart",
+    metrics: [
+      { metricIdentifier: "HEART_RATE", displayLabel: "Heart Rate", unit: "bpm" },
+      { metricIdentifier: "RESTING_HEART_RATE", displayLabel: "Resting Heart Rate", unit: "bpm" },
+      { metricIdentifier: "HRV_RMSSD", displayLabel: "HRV RMSSD", unit: "ms" },
+      { metricIdentifier: "HRV_SDNN", displayLabel: "HRV SDNN", unit: "ms" },
+      { metricIdentifier: "HEART_RATE_ZONE_1_MINUTES", displayLabel: "Active Zone Minutes - Fat Burn", unit: "minutes" },
+      { metricIdentifier: "HEART_RATE_ZONE_2_MINUTES", displayLabel: "Active Zone Minutes - Cardio", unit: "minutes" },
+      { metricIdentifier: "HEART_RATE_ZONE_3_MINUTES", displayLabel: "Active Zone Minutes - Peak", unit: "minutes" },
+      { metricIdentifier: "BLOOD_PRESSURE", displayLabel: "Blood Pressure", unit: "mmHg" },
+    ],
+  },
+  {
+    title: "Metabolic",
+    metrics: [
+      { metricIdentifier: "BODY_WEIGHT_KG", displayLabel: "Body Weight", unit: "kg" },
+      { metricIdentifier: "BODY_FAT_PERCENT", displayLabel: "Body Fat Percentage", unit: "percent" },
+      { metricIdentifier: "ACTIVE_CALORIES_KCAL", displayLabel: "Energy Burned", unit: "kcal" },
+    ],
+  },
+  {
+    title: "Respiratory",
+    metrics: [
+      { metricIdentifier: "RESPIRATORY_RATE", displayLabel: "Breathing Rate", unit: "breaths/min" },
+      { metricIdentifier: "SPO2", displayLabel: "Blood Oxygen", unit: "percent" },
+    ],
+  },
+  {
+    title: "Temperature",
+    metrics: [
+      { metricIdentifier: "BODY_TEMPERATURE_C", displayLabel: "Body Temperature", unit: "C" },
+    ],
+  },
+  {
+    title: "Fitness",
+    metrics: [
+      { metricIdentifier: "STEPS", displayLabel: "Steps", unit: "count" },
+      { metricIdentifier: "DISTANCE_METERS", displayLabel: "Distance", unit: "m" },
+      { metricIdentifier: "RUNNING_DISTANCE_METERS", displayLabel: "Running Distance", unit: "m" },
+      { metricIdentifier: "ACTIVITY_MINUTES", displayLabel: "Active Minutes", unit: "minutes" },
+      { metricIdentifier: "SEDENTARY_MINUTES", displayLabel: "Sedentary Time", unit: "minutes" },
+      { metricIdentifier: "INTENSITY_LIGHT_MINUTES", displayLabel: "Light Activity Time", unit: "minutes" },
+      { metricIdentifier: "INTENSITY_MODERATE_MINUTES", displayLabel: "Moderate Activity Time", unit: "minutes" },
+      { metricIdentifier: "INTENSITY_VIGOROUS_MINUTES", displayLabel: "Vigorous Activity Time", unit: "minutes" },
+      { metricIdentifier: "FLOORS_CLIMBED", displayLabel: "Floors Climbed", unit: "count" },
+      { metricIdentifier: "ELEVATION_GAIN_METERS", displayLabel: "Elevation Gain", unit: "m" },
+      { metricIdentifier: "VO2_MAX", displayLabel: "VO2 Max", unit: "ml/kg/min" },
+      { metricIdentifier: "CARDIO_LOAD", displayLabel: "Cardio Load", unit: "score" },
+      { metricIdentifier: "READINESS_SCORE_EXTERNAL", displayLabel: "Daily Readiness", unit: "score" },
+      { metricIdentifier: "EXERCISE_DAYS", displayLabel: "Exercise Days", unit: "days" },
+      { metricIdentifier: "ENERGY_MINUTES", displayLabel: "Energy Minutes", unit: "minutes" },
+    ],
+  },
+  {
+    title: "Sleep",
+    metrics: [
+      { metricIdentifier: "SLEEP_DURATION_MINUTES", displayLabel: "Total Sleep Duration", unit: "minutes" },
+      { metricIdentifier: "MAIN_SLEEP_DURATION_MINUTES", displayLabel: "Main Sleep Duration", unit: "minutes" },
+      { metricIdentifier: "MAIN_SLEEP_SCHEDULE", displayLabel: "Main Sleep Schedule", unit: null },
+      { metricIdentifier: "REM_SLEEP_MINUTES", displayLabel: "REM Sleep", unit: "minutes" },
+      { metricIdentifier: "DEEP_SLEEP_MINUTES", displayLabel: "Deep Sleep", unit: "minutes" },
+      { metricIdentifier: "SLEEP_EFFICIENCY_PERCENT", displayLabel: "Sleep Efficiency", unit: "percent" },
+      { metricIdentifier: "SLEEP_SCORE_EXTERNAL", displayLabel: "Sleep Score", unit: "score" },
+    ],
+  },
+  {
+    title: "Vitals",
+    metrics: [
+      { metricIdentifier: "BLOOD_GLUCOSE", displayLabel: "Blood Glucose", unit: "mg/dL" },
+    ],
+  },
+];
 
 export type WearableDailyProvider = {
   connectionId: string;
@@ -62,18 +147,46 @@ function unwrapSummary(payload: unknown): Record<string, unknown> {
   return asRecord(current) ?? {};
 }
 
+function parseSchedule(
+  value: unknown,
+): { startTime: string | null; endTime: string | null } | null {
+  const record = asRecord(value);
+  if (!record) return null;
+  const startTime = readNullableString(record.startTime);
+  const endTime = readNullableString(record.endTime);
+  if (startTime === null && endTime === null) return null;
+  return { startTime, endTime };
+}
+
+function isExcludedGoogleHealthMetric(metricIdentifier: string, displayLabel: string): boolean {
+  const id = metricIdentifier.toUpperCase();
+  const label = displayLabel.toLowerCase();
+  if (
+    id.includes("SKIN_TEMPERATURE_VARIATION") ||
+    id.includes("SKIN_TEMPERATURE_DEVIATION") ||
+    label.includes("skin temperature variation")
+  ) {
+    return true;
+  }
+  if (id.includes("NUTRITION") || label.includes("nutrition")) return true;
+  if (id === "MEAL" || id === "MEALS" || label === "meal" || label === "meals" || label.includes(" meal")) {
+    return true;
+  }
+  return false;
+}
+
 function parseMetric(raw: unknown): WearableDailyMetric | null {
   const record = asRecord(raw);
   if (!record) return null;
   const metricIdentifier = readString(record.metricIdentifier);
   const displayLabel = readString(record.displayLabel) || metricIdentifier;
-  const value = formatSuppliedValue(record.value);
-  if (displayLabel === "" || value === null) return null;
+  if (displayLabel === "") return null;
   return {
     metricIdentifier,
     displayLabel,
-    value,
+    value: formatSuppliedValue(record.value),
     unit: readNullableString(record.unit),
+    schedule: parseSchedule(record.schedule),
   };
 }
 
@@ -87,6 +200,11 @@ function parseProvider(raw: unknown): WearableDailyProvider | null {
     ? record.metrics
         .map((metric) => parseMetric(metric))
         .filter((metric): metric is WearableDailyMetric => metric !== null)
+        .filter(
+          (metric) =>
+            provider !== "GOOGLE_HEALTH" ||
+            !isExcludedGoogleHealthMetric(metric.metricIdentifier, metric.displayLabel),
+        )
     : [];
   return { connectionId, provider, metrics };
 }
@@ -108,7 +226,12 @@ export function parseWearableSummaryPayload(payload: unknown): WearableSummary {
 export function hasWearableSummaryData(
   summary: WearableSummary | null | undefined,
 ): boolean {
-  return summary?.providers.some((provider) => provider.metrics.length > 0) === true;
+  return (
+    summary?.providers.some((provider) => {
+      if (provider.provider === "GOOGLE_HEALTH") return true;
+      return provider.metrics.some((metric) => metric.value !== null || metric.schedule !== null);
+    }) === true
+  );
 }
 
 export async function fetchWearableSummary(params: {

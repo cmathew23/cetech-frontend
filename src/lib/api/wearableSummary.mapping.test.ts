@@ -27,9 +27,27 @@ const payload = {
             provider: "GOOGLE_HEALTH",
           },
           {
-            metricIdentifier: "EMPTY",
-            displayLabel: "Ignored",
-            value: null,
+            metricIdentifier: "FLOORS_CLIMBED",
+            displayLabel: "Floors Climbed",
+            value: 0,
+            unit: "count",
+          },
+          {
+            metricIdentifier: "SKIN_TEMPERATURE_DEVIATION",
+            displayLabel: "Skin Temperature Variation",
+            value: 0.2,
+            unit: "C",
+          },
+          {
+            metricIdentifier: "NUTRITION",
+            displayLabel: "Nutrition",
+            value: 400,
+            unit: "kcal",
+          },
+          {
+            metricIdentifier: "MEALS",
+            displayLabel: "Meals",
+            value: 3,
             unit: "count",
           },
         ],
@@ -67,7 +85,7 @@ describe("daily wearable summary", () => {
     );
   });
 
-  it("keeps only metrics the response supplies, grouped by provider", () => {
+  it("shows every Google Health metric, keeps zeroes, and leaves unavailable values blank", () => {
     const summary = parseWearableSummaryPayload(payload);
     expect(summary.date).toBe("2026-12-03");
     expect(summary.timeZone).toBe("Asia/Kolkata");
@@ -76,25 +94,40 @@ describe("daily wearable summary", () => {
       "GARMIN",
       "OURA",
     ]);
-    expect(summary.providers[0]?.metrics).toEqual([
-      {
-        metricIdentifier: "STEPS",
-        displayLabel: "Steps",
-        value: "5,122",
-        unit: "count",
-      },
+    expect(summary.providers[0]?.metrics.map((metric) => metric.metricIdentifier)).toEqual([
+      "STEPS",
+      "FLOORS_CLIMBED",
     ]);
+    expect(summary.providers[0]?.metrics[1]).toMatchObject({ value: "0", unit: "count" });
     expect(hasWearableSummaryData(summary)).toBe(true);
 
     const html = renderToStaticMarkup(createElement(WearableSummaryCards, { summary }));
+    for (const group of ["Heart", "Metabolic", "Respiratory", "Temperature", "Fitness", "Sleep", "Vitals"]) {
+      expect(html).toContain(group);
+    }
     expect(html).toContain("Google Health");
     expect(html).toContain("Garmin");
     expect(html).toContain("Steps");
     expect(html).toContain("5,122 count");
+    expect(html).toContain("0 count");
+    expect(html).toContain("Heart Rate");
+    expect(html).toContain("—");
+    for (const label of [
+      "Cardio Load",
+      "Daily Readiness",
+      "Exercise Days",
+      "Sleep Score",
+      "Energy Minutes",
+      "Blood Pressure",
+    ]) {
+      expect(html).toContain(`${label}</dt><dd class="text-right text-xs font-normal text-textPrimary">—</dd>`);
+    }
     expect(html).toContain("Resting Heart Rate");
     expect(html).toContain("48 bpm");
     expect(html).not.toContain("Oura");
-    expect(html).not.toContain("Ignored");
+    expect(html).not.toContain("Skin Temperature Variation");
+    expect(html).not.toContain("Nutrition");
+    expect(html).not.toContain("Meals");
     expect(html).not.toContain(">NA<");
   });
 

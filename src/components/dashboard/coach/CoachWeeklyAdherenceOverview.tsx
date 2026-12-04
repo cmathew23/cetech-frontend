@@ -337,18 +337,20 @@ export function CoachWeeklyAdherenceOverview({
                     />
                   </div>
                 ) : null}
-                {entry.weekRange ? (
-                  <div className="mt-3">
-                    <WearableSummarySection
-                      entityId={entityId}
-                      athleteId={entry.athlete.athleteId}
-                      planStartDate={entry.weekRange.weekStart}
-                      planEndDate={entry.weekRange.weekEnd}
-                      windowLabel={`Plan window: ${formatDateOnly(entry.weekRange.weekStart, entry.weekRange.weekStart)} – ${formatDateOnly(entry.weekRange.weekEnd, entry.weekRange.weekEnd)}`}
-                      viewerContext={wearableViewerContext}
-                    />
-                  </div>
-                ) : null}
+                <div className="mt-3">
+                  <WearableSummarySection
+                    entityId={entityId}
+                    athleteId={entry.athlete.athleteId}
+                    planStartDate={entry.weekRange?.weekStart}
+                    planEndDate={entry.weekRange?.weekEnd}
+                    windowLabel={
+                      entry.weekRange
+                        ? `Plan window: ${formatDateOnly(entry.weekRange.weekStart, entry.weekRange.weekStart)} – ${formatDateOnly(entry.weekRange.weekEnd, entry.weekRange.weekEnd)}`
+                        : undefined
+                    }
+                    viewerContext={wearableViewerContext}
+                  />
+                </div>
               </div>
             );
           })}

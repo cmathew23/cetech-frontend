@@ -581,18 +581,16 @@ export function CoachAthletePerformancePageContent({
             />
           ) : null}
 
-          {!adherenceLoading && weekRange ? (
-            <WearableSummarySection
-              entityId={entityId}
-              athleteId={selectedAthleteId}
-              planStartDate={weekRange.weekStart}
-              planEndDate={weekRange.weekEnd}
-              windowLabel={weekLabel ? `Plan window: ${weekLabel}` : undefined}
-              viewerContext={wearableViewerContext}
-              cardClassName={DASHBOARD_MAJOR_OUTER_CARD_CLASS}
-              titleClassName={DASHBOARD_CARD_TITLE_CLASS}
-            />
-          ) : null}
+          <WearableSummarySection
+            entityId={entityId}
+            athleteId={selectedAthleteId}
+            planStartDate={weekRange?.weekStart}
+            planEndDate={weekRange?.weekEnd}
+            windowLabel={weekLabel ? `Plan window: ${weekLabel}` : undefined}
+            viewerContext={wearableViewerContext}
+            cardClassName={DASHBOARD_MAJOR_OUTER_CARD_CLASS}
+            titleClassName={DASHBOARD_CARD_TITLE_CLASS}
+          />
         </div>
       ) : null}
 

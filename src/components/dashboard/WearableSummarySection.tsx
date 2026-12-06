@@ -10,18 +10,29 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import {
   fetchWearableSummary,
+  formatManualRefreshTimestamp,
   hasWearableSummaryData,
+  readStoredGoogleHealthRefresh,
+  refreshGoogleHealthConnection,
+  storeGoogleHealthRefresh,
   type WearableSummary,
 } from "@/lib/api/wearableSummary";
 import { isNormalizedApiError } from "@/lib/apiClient";
 import { formatDateOnly, getLocalDateKey } from "@/lib/dateTime";
 import { cn } from "@/lib/utils";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { RefreshCw } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 function formatLoadError(e: unknown): string {
   if (isNormalizedApiError(e)) return e.message;
   if (e instanceof Error) return e.message;
   return "Unable to load wearable summary.";
+}
+
+function formatRefreshError(e: unknown): string {
+  if (isNormalizedApiError(e)) return e.message;
+  if (e instanceof Error && e.message.trim() !== "") return e.message;
+  return "Unable to refresh Google Health.";
 }
 
 function browserTimeZone(): string {
@@ -90,8 +101,13 @@ export function WearableSummarySection({
   const selectedDate = overrideDate ?? browserDate;
   const [summary, setSummary] = useState<WearableSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [lastRefreshedAt, setLastRefreshedAt] = useState<string | null>(null);
   const [resolvedFetchKey, setResolvedFetchKey] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  const selectedDateRef = useRef(selectedDate);
+  selectedDateRef.current = selectedDate;
 
   const hasIdentifiers = entityId.trim() !== "" && athleteId.trim() !== "";
   const ready = selectedDate !== "" && timeZone !== "";
@@ -131,12 +147,76 @@ export function WearableSummarySection({
     };
   }, [athleteId, entityId, fetchKey, hasIdentifiers, ready, selectedDate, timeZone]);
 
+  useEffect(() => {
+    if (!hasIdentifiers || selectedDate === "") {
+      setLastRefreshedAt(null);
+      return;
+    }
+    setLastRefreshedAt(readStoredGoogleHealthRefresh(athleteId.trim(), selectedDate));
+  }, [athleteId, hasIdentifiers, selectedDate]);
+
+  const googleHealthConnectionId =
+    summary?.providers.find(
+      (provider) => provider.provider === "GOOGLE_HEALTH" && provider.connectionId !== "",
+    )?.connectionId ?? "";
+
+  async function refreshGoogleHealth() {
+    if (refreshing || !hasIdentifiers || !ready || googleHealthConnectionId === "") return;
+    const requestedDate = selectedDate;
+    const requestedAthleteId = athleteId.trim();
+    setRefreshing(true);
+    setRefreshError(null);
+    try {
+      const result = await refreshGoogleHealthConnection({
+        entityId: entityId.trim(),
+        athleteId: requestedAthleteId,
+        connectionId: googleHealthConnectionId,
+        date: requestedDate,
+        timeZone,
+      });
+      if (!result.matchesSelectedDate || !result.summary) {
+        setRefreshError("The refreshed wearable data did not match the selected date.");
+        return;
+      }
+      if (result.completedAt) {
+        storeGoogleHealthRefresh(requestedAthleteId, requestedDate, result.completedAt);
+      }
+      if (selectedDateRef.current === requestedDate) {
+        setSummary(result.summary);
+        setError(null);
+        if (result.completedAt) setLastRefreshedAt(result.completedAt);
+      }
+    } catch (e) {
+      setRefreshError(formatRefreshError(e));
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
+  const refreshLabel = lastRefreshedAt
+    ? formatManualRefreshTimestamp(lastRefreshedAt, timeZone || undefined)
+    : null;
+
   const dateSelector = (
-    <WearableDateSelector
-      value={selectedDate}
-      onChange={setOverrideDate}
-      disabled={!hasIdentifiers || isLoading}
-    />
+    <div className="flex items-center gap-2">
+      <WearableDateSelector
+        value={selectedDate}
+        onChange={setOverrideDate}
+        disabled={!hasIdentifiers || isLoading || refreshing}
+      />
+      <Button
+        type="button"
+        variant="secondary"
+        className="inline-flex items-center gap-2"
+        disabled={!hasIdentifiers || !ready || isLoading || refreshing || googleHealthConnectionId === ""}
+        onClick={() => {
+          void refreshGoogleHealth();
+        }}
+      >
+        <RefreshCw className={cn("h-4 w-4", refreshing && "animate-spin")} aria-hidden="true" />
+        {refreshing ? "Refreshing..." : "Refresh"}
+      </Button>
+    </div>
   );
 
   let body: React.ReactNode;
@@ -169,6 +249,14 @@ export function WearableSummarySection({
       titleClassName={titleClassName}
       cardClassName={cardClassName}
     >
+      <p className="mb-3 text-xs font-medium text-textSecondary">
+        Last refreshed: {refreshLabel ?? "Not yet refreshed"}
+      </p>
+      {refreshError ? (
+        <div className="mb-3">
+          <Alert variant="danger">{refreshError}</Alert>
+        </div>
+      ) : null}
       {body}
     </WearableSectionCard>
   );

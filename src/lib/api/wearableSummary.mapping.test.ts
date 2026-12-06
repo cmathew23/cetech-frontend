@@ -10,6 +10,58 @@ import {
   parseWearableSummaryPayload,
 } from "@/lib/api/wearableSummary";
 
+const CATALOG_SOURCE_AUTHORITY = {
+  HEART_RATE: "GH",
+  RESTING_HEART_RATE: "GH",
+  HRV_RMSSD: "GH",
+  HRV_SDNN: "GH",
+  BLOOD_PRESSURE: "GH",
+  BODY_WEIGHT_KG: "GH",
+  BODY_FAT_PERCENT: "GH",
+  BLOOD_GLUCOSE: "GH",
+  TOTAL_CALORIES_KCAL: "OW",
+  BASAL_CALORIES_KCAL: "OW",
+  RESPIRATORY_RATE: "GH",
+  SPO2: "GH",
+  BODY_TEMPERATURE_C: "GH",
+  STEPS: "OW",
+  DISTANCE_METERS: "OW",
+  RUNNING_DISTANCE_METERS: "GH",
+  ACTIVITY_MINUTES: "OW",
+  ACTIVE_CALORIES_KCAL: "OW",
+  SEDENTARY_MINUTES: "GH",
+  INTENSITY_LIGHT_MINUTES: "GH",
+  INTENSITY_MODERATE_MINUTES: "GH",
+  INTENSITY_VIGOROUS_MINUTES: "GH",
+  HEART_RATE_ZONE_1_MINUTES: "GH",
+  HEART_RATE_ZONE_2_MINUTES: "GH",
+  HEART_RATE_ZONE_3_MINUTES: "GH",
+  FLOORS_CLIMBED: "GH",
+  ELEVATION_GAIN_METERS: "GH",
+  VO2_MAX: "GH",
+  CARDIO_LOAD: "GH",
+  READINESS_SCORE_EXTERNAL: "GH",
+  EXERCISE_DAYS: "GH",
+  ENERGY_MINUTES: "GH",
+  SLEEP_DURATION_MINUTES: "OW",
+  MAIN_SLEEP_DURATION_MINUTES: "OW",
+  MAIN_SLEEP_SCHEDULE: "OW",
+  REM_SLEEP_MINUTES: "OW",
+  DEEP_SLEEP_MINUTES: "OW",
+  SLEEP_EFFICIENCY_PERCENT: "OW",
+  SLEEP_SCORE_EXTERNAL: "GH",
+} as const;
+
+function dashboardRows() {
+  return GOOGLE_HEALTH_DASHBOARD_GROUPS.flatMap((group) =>
+    group.metrics.map((metric) => ({ group: group.title, ...metric })),
+  );
+}
+
+function renderedMetricLabels(html: string): string[] {
+  return [...html.matchAll(/<dt[^>]*>([^<]+)<\/dt>/g)].map((match) => match[1] ?? "");
+}
+
 const payload = {
   success: true,
   data: {
@@ -48,6 +100,13 @@ const payload = {
             displayLabel: "Distance",
             value: 5540,
             unit: "m",
+          },
+          {
+            metricIdentifier: "HEART_RATE",
+            displayLabel: "Heart Rate",
+            value: 72,
+            unit: "bpm",
+            sourceAuthority: "OW",
           },
           {
             metricIdentifier: "SKIN_TEMPERATURE_DEVIATION",
@@ -116,6 +175,7 @@ describe("daily wearable summary", () => {
       "FLOORS_CLIMBED",
       "ACTIVITY_MINUTES",
       "DISTANCE_METERS",
+      "HEART_RATE",
     ]);
     expect(summary.providers[0]?.metrics[1]).toMatchObject({ value: "0", unit: "count" });
     expect(hasWearableSummaryData(summary)).toBe(true);
@@ -126,12 +186,29 @@ describe("daily wearable summary", () => {
     }
     expect(html).toContain("Google Health");
     expect(html).toContain("Garmin");
-    expect(html).toContain("Steps (GH)");
-    expect(html).toContain("Active Minutes (OW)");
-    expect(html).not.toContain("Heart Rate (GH)");
-    expect(html).not.toContain("Heart Rate (OW)");
-    expect(html).not.toContain("Floors Climbed (GH)");
-    expect(html).not.toContain("Floors Climbed (OW)");
+    expect(html).toContain(">Steps (GH)</dt>");
+    expect(html).not.toContain(">Steps (OW)</dt>");
+    expect(html).toContain(">Heart Rate (OW)</dt>");
+    expect(html).not.toContain(">Heart Rate (GH)</dt>");
+    expect(html).toContain(">Active Minutes (OW)</dt>");
+    expect(html).toContain(">Floors Climbed (GH)</dt>");
+    expect(html).toContain(">Distance (OW)</dt>");
+    const sampleAuthority: Record<string, "GH" | "OW" | null> = {
+      HEART_RATE: "OW",
+      STEPS: "GH",
+      FLOORS_CLIMBED: null,
+      ACTIVITY_MINUTES: "OW",
+      DISTANCE_METERS: null,
+    };
+    const googleLabels = renderedMetricLabels(html).filter((label) => label.endsWith(" (GH)") || label.endsWith(" (OW)"));
+    expect(googleLabels).toHaveLength(44);
+    for (const row of dashboardRows()) {
+      const selected = sampleAuthority[row.metricIdentifier];
+      const authority = selected ?? row.sourceAuthority;
+      const label = `${row.displayLabel} (${authority})`;
+      expect(googleLabels.filter((rendered) => rendered === label).length).toBeGreaterThan(0);
+      expect(html).toContain(`>${label}</dt>`);
+    }
     expect(html).toContain("5,122 count");
     expect(html).toContain("5.54 km");
     expect(html).toContain("0 count");
@@ -143,12 +220,12 @@ describe("daily wearable summary", () => {
     expect(html).toContain("Heart Rate");
     expect(html).toContain("—");
     for (const label of [
-      "Cardio Load",
-      "Daily Readiness",
-      "Exercise Days",
-      "Sleep Score",
-      "Energy Minutes",
-      "Blood Pressure",
+      "Cardio Load (GH)",
+      "Daily Readiness (GH)",
+      "Exercise Days (GH)",
+      "Sleep Score (GH)",
+      "Energy Minutes (GH)",
+      "Blood Pressure (GH)",
     ]) {
       expect(html).toContain(
         `${label}</dt><dd class="shrink-0 whitespace-nowrap text-right text-xs font-medium text-textPrimary">—</dd>`,
@@ -194,6 +271,39 @@ describe("daily wearable summary", () => {
       "HRV_RMSSD",
       "HRV_SDNN",
     ]);
+  });
+
+  it("labels every dashboard row when Google Health has no measurements", () => {
+    const rows = dashboardRows();
+    const unique = new Map(rows.map((row) => [row.metricIdentifier, row.sourceAuthority]));
+    expect(rows).toHaveLength(44);
+    expect(unique.size).toBe(39);
+    expect(Object.keys(CATALOG_SOURCE_AUTHORITY)).toHaveLength(39);
+    for (const [metricIdentifier, sourceAuthority] of unique) {
+      expect(sourceAuthority).toBe(CATALOG_SOURCE_AUTHORITY[metricIdentifier as keyof typeof CATALOG_SOURCE_AUTHORITY]);
+    }
+    for (const metricIdentifier of ["BLOOD_PRESSURE", "CARDIO_LOAD", "EXERCISE_DAYS", "ENERGY_MINUTES"]) {
+      expect(unique.get(metricIdentifier)).toBe("GH");
+    }
+
+    const summary = parseWearableSummaryPayload({
+      success: true,
+      data: {
+        date: "2026-12-03",
+        timeZone: "Asia/Kolkata",
+        providers: [{ connectionId: "google-1", provider: "GOOGLE_HEALTH", metrics: [] }],
+      },
+    });
+    const html = renderToStaticMarkup(createElement(WearableSummaryCards, { summary }));
+    const labels = renderedMetricLabels(html);
+    expect(labels).toEqual(rows.map((row) => `${row.displayLabel} (${row.sourceAuthority})`));
+    for (const row of rows) {
+      const label = `${row.displayLabel} (${row.sourceAuthority})`;
+      const valueClass = row.group === "Vitals"
+        ? "mt-1 whitespace-nowrap text-sm font-medium text-textPrimary"
+        : "shrink-0 whitespace-nowrap text-right text-xs font-medium text-textPrimary";
+      expect(html).toContain(`${label}</dt><dd class="${valueClass}">—</dd>`);
+    }
   });
 
   it("treats a date with no measurements as empty", () => {

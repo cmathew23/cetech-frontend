@@ -3,6 +3,9 @@ import { adaptBackendSuccess } from "@/lib/api/adaptBackendSuccess";
 import { apiRequest } from "@/lib/apiClient";
 
 const WEARABLE_SUMMARY_TIMEOUT_MS = 240_000;
+/** Above the backend's 120-second Google Health synchronization timeout. */
+export const GOOGLE_HEALTH_REFRESH_TIMEOUT_MS = 180_000;
+const GOOGLE_HEALTH_REFRESH_STORAGE_PREFIX = "cetech.googleHealth.manualRefresh";
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -239,6 +242,120 @@ export function hasWearableSummaryData(
       return provider.metrics.some((metric) => metric.value !== null || metric.schedule !== null);
     }) === true
   );
+}
+
+export type GoogleHealthRefreshResult = {
+  summary: WearableSummary | null;
+  completedAt: string | null;
+  matchesSelectedDate: boolean;
+};
+
+function readIsoTimestamp(value: unknown): string | null {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) return value.toISOString();
+  const text = readString(value);
+  if (text === "" || Number.isNaN(Date.parse(text))) return null;
+  return text;
+}
+
+function readManualRefreshCompletedAt(summaryRecord: Record<string, unknown>): string | null {
+  const syncStatus = asRecord(summaryRecord.syncStatus);
+  if (!syncStatus) return null;
+  const latestSyncRun = asRecord(syncStatus.latestSyncRun);
+  if (latestSyncRun && readString(latestSyncRun.status).toUpperCase() === "SUCCESS") {
+    const completedAt = readIsoTimestamp(latestSyncRun.completedAt);
+    if (completedAt) return completedAt;
+  }
+  return readIsoTimestamp(syncStatus.lastSuccessTime);
+}
+
+export function parseGoogleHealthRefreshPayload(
+  payload: unknown,
+  selectedDate: string,
+): GoogleHealthRefreshResult {
+  const record = asRecord(adaptBackendSuccess(payload)) ?? {};
+  const summaryRecord = asRecord(record.wearableSummary);
+  const summary = summaryRecord ? parseWearableSummaryPayload(summaryRecord) : null;
+  const matchesSelectedDate = summary?.date === selectedDate;
+  if (!summaryRecord || !matchesSelectedDate) {
+    return { summary: null, completedAt: null, matchesSelectedDate: false };
+  }
+  return {
+    summary,
+    completedAt: readManualRefreshCompletedAt(summaryRecord),
+    matchesSelectedDate: true,
+  };
+}
+
+export function googleHealthRefreshStorageKey(athleteId: string, date: string): string {
+  return `${GOOGLE_HEALTH_REFRESH_STORAGE_PREFIX}:${athleteId.trim()}:GOOGLE_HEALTH:${date}`;
+}
+
+export function readStoredGoogleHealthRefresh(athleteId: string, date: string): string | null {
+  if (typeof window === "undefined" || athleteId.trim() === "" || date.trim() === "") return null;
+  try {
+    return readIsoTimestamp(window.localStorage.getItem(googleHealthRefreshStorageKey(athleteId, date)));
+  } catch {
+    return null;
+  }
+}
+
+export function storeGoogleHealthRefresh(athleteId: string, date: string, completedAt: string): void {
+  const timestamp = readIsoTimestamp(completedAt);
+  if (!timestamp || typeof window === "undefined" || athleteId.trim() === "" || date.trim() === "") return;
+  window.localStorage.setItem(googleHealthRefreshStorageKey(athleteId, date), timestamp);
+}
+
+export function formatManualRefreshTimestamp(value: string, timeZone?: string): string | null {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  const zone = timeZone && timeZone.trim() !== "" ? timeZone : undefined;
+  const datePart = new Intl.DateTimeFormat("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: zone,
+  }).format(date);
+  const timePart = new Intl.DateTimeFormat("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: zone,
+  }).format(date);
+  const zoneName = new Intl.DateTimeFormat("en-US", {
+    hour: "numeric",
+    timeZone: zone,
+    timeZoneName: "short",
+  })
+    .formatToParts(date)
+    .find((part) => part.type === "timeZoneName")?.value;
+  return `${datePart}, ${timePart}${zoneName ? ` ${zoneName}` : ""}`;
+}
+
+export async function refreshGoogleHealthConnection(params: {
+  entityId: string;
+  athleteId: string;
+  connectionId: string;
+  date: string;
+  timeZone: string;
+}): Promise<GoogleHealthRefreshResult> {
+  const raw = await apiRequest(
+    paths.entities.athleteWearableConnectionIngest(
+      params.entityId,
+      params.athleteId,
+      params.connectionId,
+    ),
+    {
+      method: "POST",
+      cache: "no-store",
+      timeoutMs: GOOGLE_HEALTH_REFRESH_TIMEOUT_MS,
+      body: JSON.stringify({
+        startDate: params.date,
+        endDate: params.date,
+        timeZone: params.timeZone,
+      }),
+    },
+  );
+  return parseGoogleHealthRefreshPayload(raw, params.date);
 }
 
 export async function fetchWearableSummary(params: {

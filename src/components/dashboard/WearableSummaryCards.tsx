@@ -6,6 +6,7 @@ import {
   GOOGLE_HEALTH_DASHBOARD_GROUPS,
   type WearableDailyMetric,
   type WearableDailyProvider,
+  type WearableSourceAuthority,
   type WearableSummary,
 } from "@/lib/api/wearableSummary";
 import { formatWearableProviderLabel } from "@/lib/wearableProviders";
@@ -108,12 +109,19 @@ function googleHealthCards(provider: WearableDailyProvider) {
       <p className="text-sm font-medium text-textPrimary">{providerLabel}</p>
       <div className="mt-3 grid w-full grid-cols-1 items-start gap-3 md:grid-cols-2 lg:grid-cols-3">
         {GOOGLE_HEALTH_DASHBOARD_GROUPS.map((group) => {
-          const metrics = group.metrics.map((definition) => {
+          const metrics: Array<{
+            metricIdentifier: string;
+            displayLabel: string;
+            sourceAuthority: WearableSourceAuthority | null;
+            value: string | null;
+            unit: string | null;
+            schedule: WearableDailyMetric["schedule"];
+          }> = group.metrics.map((definition) => {
             const actual = suppliedMetric(provider, definition.metricIdentifier);
             return {
               metricIdentifier: definition.metricIdentifier,
               displayLabel: actual?.displayLabel || definition.displayLabel,
-              sourceAuthority: actual?.sourceAuthority ?? null,
+              sourceAuthority: actual?.sourceAuthority ?? definition.sourceAuthority,
               value: actual?.value ?? null,
               unit:
                 actual?.value !== null && actual?.value !== undefined

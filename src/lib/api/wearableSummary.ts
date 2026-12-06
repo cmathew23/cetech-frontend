@@ -31,13 +31,26 @@ function formatSuppliedValue(value: unknown): string | null {
   return null;
 }
 
+export type WearableSourceAuthority = "GH" | "OW";
+
 export type WearableDailyMetric = {
   metricIdentifier: string;
   displayLabel: string;
   value: string | null;
   unit: string | null;
   schedule: { startTime: string | null; endTime: string | null } | null;
+  sourceAuthority: WearableSourceAuthority | null;
 };
+
+export function formatWearableMetricLabel(
+  displayLabel: string,
+  sourceAuthority: unknown,
+): string {
+  const authority = readString(sourceAuthority).toUpperCase();
+  if (authority !== "GH" && authority !== "OW") return displayLabel;
+  const suffix = ` (${authority})`;
+  return displayLabel.endsWith(suffix) ? displayLabel : `${displayLabel}${suffix}`;
+}
 
 type GoogleHealthDashboardMetric = {
   metricIdentifier: string;
@@ -185,6 +198,11 @@ function isExcludedGoogleHealthMetric(metricIdentifier: string, displayLabel: st
   return false;
 }
 
+function readSourceAuthority(value: unknown): WearableSourceAuthority | null {
+  const authority = readString(value).toUpperCase();
+  return authority === "GH" || authority === "OW" ? authority : null;
+}
+
 function parseMetric(raw: unknown): WearableDailyMetric | null {
   const record = asRecord(raw);
   if (!record) return null;
@@ -197,6 +215,7 @@ function parseMetric(raw: unknown): WearableDailyMetric | null {
     value: formatSuppliedValue(record.value),
     unit: readNullableString(record.unit),
     schedule: parseSchedule(record.schedule),
+    sourceAuthority: readSourceAuthority(record.sourceAuthority),
   };
 }
 

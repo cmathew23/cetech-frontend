@@ -2,6 +2,7 @@
 
 import { formatDateTime } from "@/lib/dateTime";
 import {
+  formatWearableMetricLabel,
   GOOGLE_HEALTH_DASHBOARD_GROUPS,
   type WearableDailyMetric,
   type WearableDailyProvider,
@@ -54,7 +55,7 @@ function SummaryCard({
         {metrics.map((metric, index) => (
           <MetricRow
             key={`${cardKey}-${metric.metricIdentifier}-${index}`}
-            label={metric.displayLabel}
+            label={formatWearableMetricLabel(metric.displayLabel, metric.sourceAuthority)}
             value={metricValue(metric)}
           />
         ))}
@@ -112,6 +113,7 @@ function googleHealthCards(provider: WearableDailyProvider) {
             return {
               metricIdentifier: definition.metricIdentifier,
               displayLabel: actual?.displayLabel || definition.displayLabel,
+              sourceAuthority: actual?.sourceAuthority ?? null,
               value: actual?.value ?? null,
               unit:
                 actual?.value !== null && actual?.value !== undefined
@@ -132,7 +134,9 @@ function googleHealthCards(provider: WearableDailyProvider) {
                 {metrics.map((metric, index) =>
                   wide ? (
                     <div key={`${cardKey}-${group.title}-${metric.metricIdentifier}-${index}`}>
-                      <dt className="text-xs font-medium text-textSecondary">{metric.displayLabel}</dt>
+                      <dt className="text-xs font-medium text-textSecondary">
+                        {formatWearableMetricLabel(metric.displayLabel, metric.sourceAuthority)}
+                      </dt>
                       <dd className="mt-1 whitespace-nowrap text-sm font-medium text-textPrimary">
                         {googleHealthMetricValue(metric)}
                       </dd>
@@ -140,7 +144,7 @@ function googleHealthCards(provider: WearableDailyProvider) {
                   ) : (
                     <GoogleHealthMetricRow
                       key={`${cardKey}-${group.title}-${metric.metricIdentifier}-${index}`}
-                      label={metric.displayLabel}
+                      label={formatWearableMetricLabel(metric.displayLabel, metric.sourceAuthority)}
                       value={googleHealthMetricValue(metric)}
                     />
                   ),

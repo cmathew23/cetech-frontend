@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { WearableSummaryCards } from "@/components/dashboard/WearableSummaryCards";
+import { WearableSummarySection } from "@/components/dashboard/WearableSummarySection";
 import { paths } from "@/config/endpoints";
 import {
   GOOGLE_HEALTH_DASHBOARD_GROUPS,
@@ -24,6 +25,7 @@ const payload = {
             displayLabel: "Steps",
             value: 5122,
             unit: "count",
+            sourceAuthority: "GH",
             measurementTimestamp: "2026-12-03T17:00:00.000Z",
             provider: "GOOGLE_HEALTH",
           },
@@ -32,6 +34,14 @@ const payload = {
             displayLabel: "Floors Climbed",
             value: 0,
             unit: "count",
+            sourceAuthority: null,
+          },
+          {
+            metricIdentifier: "ACTIVITY_MINUTES",
+            displayLabel: "Active Minutes",
+            value: 83,
+            unit: "minutes",
+            sourceAuthority: "OW",
           },
           {
             metricIdentifier: "DISTANCE_METERS",
@@ -104,6 +114,7 @@ describe("daily wearable summary", () => {
     expect(summary.providers[0]?.metrics.map((metric) => metric.metricIdentifier)).toEqual([
       "STEPS",
       "FLOORS_CLIMBED",
+      "ACTIVITY_MINUTES",
       "DISTANCE_METERS",
     ]);
     expect(summary.providers[0]?.metrics[1]).toMatchObject({ value: "0", unit: "count" });
@@ -115,7 +126,12 @@ describe("daily wearable summary", () => {
     }
     expect(html).toContain("Google Health");
     expect(html).toContain("Garmin");
-    expect(html).toContain("Steps");
+    expect(html).toContain("Steps (GH)");
+    expect(html).toContain("Active Minutes (OW)");
+    expect(html).not.toContain("Heart Rate (GH)");
+    expect(html).not.toContain("Heart Rate (OW)");
+    expect(html).not.toContain("Floors Climbed (GH)");
+    expect(html).not.toContain("Floors Climbed (OW)");
     expect(html).toContain("5,122 count");
     expect(html).toContain("5.54 km");
     expect(html).toContain("0 count");
@@ -145,6 +161,11 @@ describe("daily wearable summary", () => {
     expect(html).not.toContain("Nutrition");
     expect(html).not.toContain("Meals");
     expect(html).not.toContain(">NA<");
+    const section = renderToStaticMarkup(
+      createElement(WearableSummarySection, { entityId: "entity-1", athleteId: "athlete-1" }),
+    );
+    expect(section).toContain("GH — Google Health | OW — Open Wearables");
+    expect(section).toContain("Last refreshed:");
     const identifiers = (title: string) =>
       GOOGLE_HEALTH_DASHBOARD_GROUPS.find((group) => group.title === title)?.metrics.map(
         (metric) => metric.metricIdentifier,

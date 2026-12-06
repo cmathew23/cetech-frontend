@@ -249,6 +249,7 @@ export function WearableSummarySection({
       titleClassName={titleClassName}
       cardClassName={cardClassName}
     >
+      <p className="mb-1 text-xs text-textSecondary">GH — Google Health | OW — Open Wearables</p>
       <p className="mb-3 text-xs font-medium text-textSecondary">
         Last refreshed: {refreshLabel ?? "Not yet refreshed"}
       </p>

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://schema.railpack.com",
+  "packages": {
+    "node": "26.13.1",
+    "npm": "11.20.0"
+  },
+  "steps": {
+    "install": {
+      "deployOutputs": [],
+      "commands": [
+        {
+          "path": "/app/node_modules/.bin"
+        },
+        {
+          "src": "package-lock.json",
+          "dest": "package-lock.json"
+        },
+        {
+          "src": "package.json",
+          "dest": "package.json"
+        },
+        "npm ci"
+      ]
+    }
+  }
+}

@@ -6521,11 +6521,9 @@ describe("Training Plan Workspace lifecycle display", () => {
       expect(sandCHandler).toContain("preserveSkillsRevisionDayDates(revisedCandidate");
       expect(sandCHandler).toContain("preserveSkillsRevisionDayDates(selectedDraft");
       expect(sandCHandler).toContain("sandCDraftFromRevisionResult(reviseResult)");
-      expect(draftSchedule).toContain("formatDrawerWeekdayName(day.date)");
-      expect(draftSchedule).toContain("formatDateOnly(day.date)");
+      expect(draftSchedule).toMatch(/<SkillsPlanScheduleDayHeading\s+dayNumber=\{dayNumber\}\s+date=\{day\.date\}\s+weekday=\{day\.weekday\}\s*\/>/);
       expect(draftSchedule).toContain("Focus: {displayValue(day.dayFocus)}");
-      expect(persistedSchedule).toContain("formatDrawerWeekdayName(day.date)");
-      expect(persistedSchedule).toContain("formatDateOnly(day.date)");
+      expect(persistedSchedule).toMatch(/<SkillsPlanScheduleDayHeading\s+dayNumber=\{dayNumber\}\s+date=\{day\.date\}\s+weekday=\{day\.weekday\}\s*\/>/);
     });
 
     it("preserves Golf S&C weekday and date from the original schedule after revision", () => {
